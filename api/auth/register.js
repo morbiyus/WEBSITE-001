@@ -84,7 +84,19 @@ export default async function handler(req, res) {
       }),
     });
 
-    const signupData = await signupResp.json();
+    let signupData;
+    try {
+      signupData = await signupResp.json();
+    } catch (parseErr) {
+      console.error('Registration parse error:', parseErr.name, parseErr.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Server xətası: Cavab işlənmədi.'
+      });
+    }
+
+    console.log('Supabase signup status:', signupResp.status);
+    console.log('Supabase signup body:', JSON.stringify(signupData));
 
     if (!signupResp.ok) {
       let errorMessage = 'Qeydiyyat xətası.';
