@@ -1,129 +1,152 @@
 <!DOCTYPE html>
 <html lang="az">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VAZEDGAME | Oyna, Qazan, Ləzzətlə</title>
-<link rel="stylesheet" href="css/style.css">
-<script src="js/app.js" defer></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VAZEDGAME | Oyna, Qazan, Ləzzətlə</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="js/app.js" defer></script>
 </head>
 <body>
 
-<!-- ========== HEADER ========== -->
-<header class="header" id="mainHeader">
-  <div class="container nav">
-    <a href="#" class="logo" id="logo">
-      <svg viewBox="0 0 120 120" aria-label="VAZEDGAME qartal logo">
-        <path d="M60 10 C30 10 10 30 10 60 C10 90 40 110 60 100 C80 110 110 90 110 60 C110 30 90 10 60 10 Z" fill="#111111"/>
-        <path d="M30 60 L60 30 L90 60 L60 90 Z" fill="#FFD200"/>
-        <circle cx="60" cy="60" r="14" fill="#111111"/>
-        <circle cx="55" cy="55" r="4" fill="#FFFFFF"/>
-        <circle cx="65" cy="55" r="4" fill="#FFFFFF"/>
-      </svg>
-      <span>VAZEDGAME</span>
-    </a>
-    <div class="nav-actions" id="navActions">
-      <!-- Sign up / Login injected by JS -->
+  <!-- ========== MOBILE MENU BUTTON ========== -->
+  <button class="mobile-menu-btn" onclick="app.show('home')" aria-label="Ana səhifəyə qayt">
+    ← Geri
+  </button>
+
+  <!-- ========== HEADER ========== -->
+  <header class="header" id="mainHeader">
+    <div class="container nav">
+      <a href="#" class="logo" id="logo" aria-label="VAZEDGAME baş səhifə">
+        <svg viewBox="0 0 120 120" aria-label="VAZEDGAME qartal logosu">
+          <!-- Eagle body -->
+          <path d="M60 14 C38 14 22 28 16 42 C12 56 18 72 28 86 C22 94 30 102 40 106 C50 110 60 110 60 106 C70 110 80 110 90 106 C100 102 108 94 102 86 C112 72 118 56 114 42 C108 28 92 14 60 14 Z" fill="#111111"/>
+          <!-- Eagle wings (gold) -->
+          <path d="M40 42 C32 46 26 54 26 64 C26 74 38 84 52 90 C48 86 42 80 40 74 C38 68 42 60 44 54 C46 50 48 46 48 42 C48 38 46 34 44 32 C42 30 40 32 38 36 C36 40 36 44 38 48 C40 52 46 56 52 60 C58 64 66 66 72 68 C62 62 54 56 50 50 C48 46 48 44 48 42 C48 38 46 34 44 32 C42 30 40 32 38 36 C36 40 36 44 38 48 C40 52 46 56 52 60 C60 64 68 66 74 68 C72 62 80 62 76 54 C82 56 84 48 80 44 C78 40 82 36 80 32 C80 28 78 26 74 32 C74 36 72 40 70 44 C66 50 58 54 52 52 C50 50 48 48 44 46 C44 44 42 42 C40 40 C38 38 C36 36 C34 34 C32 30 C30 28 C28 26 C26 24 C24 22 C22 20 C20 18 C18 16 C16 14 C14 12 C12 10 C10 8 C8 6 C6 4 C4 2 C2 0 Z" fill="#FFD200"/>
+          <!-- Eagle wings (gold) -->
+          <path d="M50 58 C44 62 38 68 34 74 C30 80 28 88 28 94 C28 100 32 104 38 104 C56 104 60 100 C62 104 66 100 C70 100 C74 96 C78 92 C78 88 C78 84 C78 80 C74 74 C68 68 C62 62 C58 58 C54 54 C50 50 C48 48 C46 44 C44 42 C42 40 C40 38 C38 36 C36 34 C34 32 C32 30 C30 28 C28 26 C26 24 C24 22 C22 20 C20 18 C18 16 C16 14 C14 12 C12 10 C10 8 C8 6 C6 4 C4 2 C2 0 Z" fill="#FFD200"/>
+          <!-- Eagle head -->
+          <path d="M60 30 C56 24 50 22 44 26 C40 30 38 38 42 44 C46 48 52 48 56 44 C58 42 60 36 60 32 C60 30 58 28 56 30 Z" fill="#111111"/>
+          <!-- Eye -->
+          <circle cx="48" cy="34" r="3" fill="#FFFFFF"/>
+        </svg>
+        <span>VAZEDGAME</span>
+      </a>
+      <div class="nav-actions" id="navActions">
+        <!-- Sign up / Login injected by JS -->
+      </div>
     </div>
-  </div>
-</header>
+  </header>
 
-<!-- ========== 3D TRANSITION WRAPPER ========== -->
-<div class="stage" id="stage">
-  <div class="page page-current" id="page-home">
-    <!-- ========== HERO ========== -->
-    <section class="hero">
-      <div class="hero-content">
-        <h1>VAZEDGAME</h1>
-        <p>Qara və Sarı dünyaya xoş gəldiniz. Burada sadəcə daxil olaraq oyunlar oyalaya bilərsiniz.</p>
-        <div class="hero-actions">
-          <button class="btn btn-yellow" onclick="app.show('auth')">Hazır ol, daxil ol</button>
-          <button class="btn btn-outline" onclick="app.show('games')">Oyunları Gör</button>
-        </div>
-      </div>
-      <div class="hero-eagle">
-        <div class="eagle-wrap">
-          <svg viewBox="0 0 200 200" class="eagle-svg">
-            <path d="M100 20 C60 20 30 50 30 90 C30 130 70 160 100 150 C130 160 170 130 170 90 C170 50 140 20 100 20 Z" fill="#111111"/>
-            <path d="M50 90 L100 50 L150 90 L100 140 Z" fill="#FFD200"/>
-            <circle cx="100" cy="100" r="24" fill="#111111"/>
-            <circle cx="94" cy="94" r="7" fill="#FFFFFF"/>
-            <circle cx="106" cy="94" r="7" fill="#FFFFFF"/>
-          </svg>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========== GAMES (preview on home) ========== -->
-    <section class="games-section" id="homeGames">
-      <div class="container">
-        <h2 class="section-title">Mövcud Oyunlar</h2>
-        <p class="section-sub">Daxil olaraq aşağıdakı oyunları həmçinin oyalaya bilərsiniz.</p>
-        <div class="games-grid" id="gamesGrid">
-          <!-- games injected by JS -->
-        </div>
-        <div class="games-note">
-          Oyunlar saysını artırmaq və yeni oyunlar əlavə etmək üçün sayt düzgün hazırlandıqdan sonra işə başlıcraq.
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <!-- ========== AUTH PAGE (signup/login) ========== -->
-  <div class="page" id="page-auth">
-    <section class="auth-section">
-      <div class="auth-card" id="authCard">
-        <!-- dynamic auth form injected by JS -->
-      </div>
-    </section>
-  </div>
-
-  <!-- ========== GAMES PAGE ========== -->
-  <div class="page" id="page-games">
-    <section class="games-section">
-      <div class="container">
-        <h2 class="section-title">Bütün Oyunlar</h2>
-        <div class="games-grid" id="gamesGridPage">
-          <!-- games injected by JS -->
-        </div>
-        <div class="back-link" onclick="app.show('home')">← Asasukəhəhə səhifəyə qayıt</div>
-      </div>
-    </section>
-  </div>
-
-  <!-- ========== USER PROFILE / DASHBOARD ========== -->
-  <div class="page" id="page-profile">
-    <section class="profile-section">
-      <div class="container">
-        <div class="profile-card">
-          <h2 class="section-title">Profiliniz</h2>
-          <div class="profile-info" id="profileInfo"></div>
-          <div class="profile-actions" style="display:flex;gap:12px;justify-content:center;margin-top:10px;">
-            <button class="btn btn-outline" onclick="app.show('home')">Əsas Səhifəyə qayıt</button>
-            <button class="btn btn-yellow" onclick="app.logout()">Çıxış et</button>
+  <!-- ========== 3D TRANSITION WRAPPER ========== -->
+  <div class="stage" id="stage">
+    <div class="page page-current" id="page-home">
+      <!-- ========== HERO ========== -->
+      <section class="hero">
+        <div class="hero-content">
+          <h1>VAZEDGAME — <em>Oyuna qoşul.</em> <em>Bacarığını göstər.</em> <em>Qazan!</em></h1>
+          <p>Burada hər oyun yeni birfürsətdir. Strategiyanı qur, bacarığını nümayiş etdir və qəb̧eya doğru irəlilə. VAZEDGAME dünyasına xoş gəldiniz!</p>
+          <div class="hero-actions">
+            <button class="btn btn-yellow" onclick="app.show('auth')">Daxil ol</button>
+            <button class="btn btn-outline" onclick="app.show('games')">Oyunlara bax</button>
           </div>
         </div>
-      </div>
-    </section>
+        <div class="hero-eagle">
+          <div class="eagle-wrap">
+            <svg viewBox="0 0 200 200" class="eagle-svg" aria-label="Qartal simvolu">
+              <!-- Eagle body -->
+              <path d="M100 24 C70 24 46 46 38 70 C36 84 44 100 58 110 C50 116 62 120 70 122 C82 126 100 126 100 122 C110 126 128 126 140 122 C148 120 160 116 152 110 C156 100 164 84 162 70 C154 46 130 24 100 24 Z" fill="#111111"/>
+              <!-- Wings -->
+              <path d="M70 70 C62 74 56 82 56 94 C56 104 70 114 94 120 C90 116 84 110 82 104 C80 98 84 90 86 84 C88 80 90 76 90 72 C90 68 88 64 86 62 C84 60 82 62 80 66 C78 70 78 74 80 78 C82 82 88 86 94 90 C100 94 108 96 114 98 C104 92 96 86 92 80 C90 76 90 74 90 72" fill="#FFD200"/>
+              <!-- Head -->
+              <path d="M100 50 C96 44 90 42 84 46 C80 50 78 58 82 64 C86 68 92 68 96 64 C98 62 100 56 100 54 C100 52 98 48 96 50 Z" fill="#111111"/>
+              <circle cx="88" cy="56" r="5" fill="#FFFFFF"/>
+            </svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== GAMES (preview on home) ========== -->
+      <section class="games-section" id="homeGames">
+        <div class="container">
+          <h2 class="section-title">Mövcud Oyunlar</h2>
+          <p class="section-sub">Daxil olduğu oyunları oynay bilərsiniz.</p>
+          <div class="games-grid" id="gamesGrid">
+            <!-- games injected by JS -->
+          </div>
+          <div class="games-note">
+            Oyunların sayı artırılacaq və yeni oyunlar əlavə ediləcək. Sayt tam fəaliyyətə keçirildikdən sonra müxtəlif oyunlar mövcud olacaq.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== AUTH PAGE (signup/login) ========== -->
+    <div class="page" id="page-auth">
+      <section class="auth-section">
+        <div class="auth-card" id="authCard">
+          <!-- dynamic auth form injected by JS -->
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== GAMES PAGE ========== -->
+    <div class="page" id="page-games">
+      <section class="games-section">
+        <div class="container">
+          <h2 class="section-title">Bütün Oyunlar</h2>
+          <div class="games-grid" id="gamesGridPage">
+            <!-- games injected by JS -->
+          </div>
+          <div class="back-link" onclick="app.show('home')">← Əsas səhifəyə qayıt</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== USER PROFILE / DASHBOARD ========== -->
+    <div class="page" id="page-profile">
+      <section class="profile-section">
+        <div class="container">
+          <div class="profile-card">
+            <h2 class="section-title">Profiliniz</h2>
+            <div class="profile-info" id="profileInfo"></div>
+            <div class="profile-actions" style="display:flex;gap:12px;justify-content:center;margin-top:10px;">
+              <button class="btn btn-outline" onclick="app.show('home')">Əsas səhifəyə qayıt</button>
+              <button class="btn btn-yellow" onclick="app.logout()">Çıxış</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ========== SNAKE GAME PAGE ========== -->
+    <div class="page" id="page-snake">
+      <section class="game-section">
+        <div class="container">
+          <h2 class="section-title">Snake Oyunu</h2>
+          <div class="game-controls">
+            <button class="btn btn-small pause-btn" onclick="app.togglePause()">Başla</button>
+            <button class="btn btn-small" onclick="app.restartGame()">Yenilə</button>
+            <div class="score-display">
+              <span>Skor: <span id="snake-score">0</span></span>
+              <span>Yuqsek skor: <span id="snake-highscore">0</span></span>
+            </div>
+          </div>
+          <div id="snake-game-area"></div>
+        </div>
+        <p class="game-instructions">
+          <kbd>Arrow Up</kbd> -Yuxarı<br>
+          <kbd>Arrow Down</kbd> -Axmaq<br>
+          <kbd>Arrow Left</kbd> -Sol<br>
+          <kbd>Arrow Right</kbd> -Sağa<br>
+          <kbd>P</kbd> -Dur/Pause<br>
+          <kbd>R</kbd> -Yenilə
+        </p>
+      </section>
+    </div>
   </div>
 </div>
-
-<!-- ========== FOOTER ========== -->
-<footer class="footer">
-  <div class="container">
-    <div class="footer-brand">
-      <svg viewBox="0 0 60 60" class="footer-logo">
-        <path d="M30 5 C15 5 5 15 5 30 C5 45 20 55 30 50 C40 55 55 45 55 30 C55 15 45 5 30 5 Z" fill="#111111"/>
-        <path d="M15 30 L30 15 L45 30 L30 45 Z" fill="#FFD200"/>
-        <circle cx="30" cy="30" r="7" fill="#111111"/>
-      </svg>
-      <span>VAZEDGAME</span>
-    </div>
-    <p class="footer-note">Təklif və Şikayətlər üçün həyatda doğrudan mənlə əlaqə saxlayın:</p>
-    <a href="mailto:vasifmikayilov00@gmail.com" class="footer-email">vasifmikayilov00@gmail.com</a>
-    <p class="footer-copy">&copy; 2026 VAZEDGAME. Bütün hüquqları qorunur.</p>
-  </div>
-</footer>
 
 <!-- Toast notification -->
 <div class="toast" id="toast"></div>

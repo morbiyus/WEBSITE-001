@@ -1,39 +1,95 @@
 # VAZEDGAME
 
-Veb-bazlı oyun platforması. Qara və Sarı temalı, 3D.animasiya ilə keçidlərə sahip, daxil olaraq oynanacaq oyunlar yaranıb.
+Veb-bazlı oyun platforması. Qara və Sarı temalı, 3D animasiya ilə səhifə keçidləri, demo rejimində qeydiyyat və daxil olma.
 
-## Xüsusiyyətlər
-- Sayt adı: **VAZEDGAME** (qartal logosu)
+## Canlı Sayt
+https://vazedgame.vercel.app
+
+## ✅ Xüsusiyyətlər (Tamamlı)
+
+- Sayt adı: **VAZEDGAME** (kartal logosu)
 - Tema: Qara və Sarı
-- 3D.animasiya ilə səhifə keçidləri
-- Üst saolda **Sign up** və **Login** düymələri
-- 4 xanalı Qeydiyyat prosesi:
+- 3D animasiya ilə səhifə keçidləri
+- Üst saolda **Daxil ol** və **Qeydiyyatdan Keç** düymeleri
+- 3 xanalı Qeydiyyat prosesi (demo rejim):
   1. Təkrarlanmayan İstifadəçi adı (hərf, rəqəm, `_`)
-  2. E-poçt ünvanı
-  3. Şifrə (6–16 simvol, hərf+rəqəm+xüsusi işarət)
-  4. Şifrə təkrarı + e-poçta 6 rəqəmli kodla təsdiq
-- Daxil olunarsa oyunları oynamağa icazə
-- Çıxış və yenidən giriş (yalnız Username + Şifrə)
-- Əsas səhifənin aşağı hesabında təklif/şikayət e-poçtı: vasifmikayilov00@gmail.com
+  2. Şifrə (6–16 simvol, hərf+rəqəm+xüsusi işarət)
+  3. Şifrə təkrarı (doğrulama kodu tələb olunmur)
+- Oyun kataloq (3 oyun, hələ hazırlanma mərhələsində)
+- Profil səhifəsi (demo)
+- Çıxış funksiyası
+- Təklif və şikayət e-poçtı: vasifmikayilov00@gmail.com
+- Responsive dizayn (mobil, planshet, masaüstü)
 
-## Qeydiyyat Maddələri (Azerbaijanca)
-- Username təkrar olunarsa xəbərdarlıq göstərilir.
+## ⚠️ Demo Rejim — Mühütlü Xətaxdır
+
+Bu versiya **sıfır büdcə (zero budget)**-də hazırlanmışdır və **demo rejimində** çalışır:
+
+| Xüsusiyyət | Status | Açıklama |
+|----------|--------|----------|
+| E-poçt doğrulaması | ❌ Deaktiv-edilib | Real e-poçt xidməti (Resend, SMTP və s.) utilisée edilmir |
+| Gerçek authentikasiya | ❌ Deaktiv-edilib | Daxil olma və qeydiyyat yalnız demo rejimində |
+| Şifrə saxlanması | ❌ Yoxdur | Şifrə heçkədə (localStorage, sessionStorage, server) saxlanılmır |
+| Server oturumu | ❌ Deaktiv-edilib | Oturum yalnız sessionStorage-dadır (sekme bağlandığında silinir) |
+| Veritabanı | ❌ Yoxdur | Heçkə bir veritabanı praktikmir |
+
+## Qeydiyyat Maddeleri (Demo, Azerbaijanca)
+
+- Username təkrarlanarsa xəbərdarlık göstərilir (frontend-də).
+- E-poçt ünvanı yoxlanılır (frontend-də).
 - Şifrə uyğun olmasa yenidən yoxlama xəbərdarlığı verilir.
-- Bütün xanı doldurdulduqda 6 rəqəmli kod e-poçtuna göndərilir (demo rejimində simulyasiya olunur).
-- Daxil olunanda username/şifrə bazada yoxdusa "Siz Qeydiyyatdan Keçməmisiniz" görünür.
+- E-poçt doğrulama kodu tələb olunmur (demo rejim).
+- Daxil olma hər hansı boş olmayan username və şifrə ilə qəbul edilir (demo).
+
+## Texniki Mımari
+
+- Frontend: Vanilla HTML/CSS/JS (React və ya digər framework istifadə edilmir)
+- Backend: Yoxdur (api routes 503 qaytarır)
+- E-poçt servisi: Yoxdur (deaktiv-edilib)
+- Şifrə hashilməsi: Yoxdur (şifrə saxlanılmır)
+- Oturum: sessionStorage (yalnız demo, Yerli)
+
+## Tələb olunan Ortam Dəyşənləri
+
+**Heçkə biri tələb olunmur.** Heçkə bir API açarı, veritabanı və ya əobilə xidmət lazımdir.
 
 ## Yerli Depot (GitHub)
-https://github.com/vazedlux/-WEBSITE-001.git
+https://github.com/morbiyus/WEBSITE-001
 
-## İşə salmaq (lokal)
-`index.html` faylını hər hansı brauzerdə açın.
+## Yerli İşə Salmaq
 
-## İnternetdə açmaq (brauzer axtarışa görə tapa bilmək üçün)
-Bu qovladaki faylları host etdimək lazımdır, məsələn:
-- GitHub Pages (repo → Settings → Pages → source: main)
-- Vercel / Netlify (doldurmaq və deploy etmək kifayətdir)
+`index.html` faylını hər hansı brauzerdə açın. API routes yalnız Vercel-də işləyər (503 qaytarır).
 
-Host edildikdən sonra verilmiş domen vasitəsilə herkes brauzerdə axtarışla tapa biləcək.
+## İnternetdə Açmaq
+
+Bu qovladaki faylları host etdimək lazımdır:
+- Vercel (Hobby ücretsiz plan — statik fayllar)
+- GitHub Pages (yalnız statik fayllar)
+- Netlify (ücretsiz plan)
+
+## Yerli Paket Yükləmə
+
+Heçkə bir paket yükləmə tələb olunmur (`dependencies: {}`).
+
+## Vercel Dağıtımı
+
+```bash
+vercel --prod
+```
 
 ## Qeyd
-E-poçt üzrə 6 rəqəmli kodun gerçek şəkildə göndərilməsi üçün backend (Node/PHP/python) və email servis (SMTP / SendGrid / Mailgun) lazımdır. Cari versiyada Kod simulyasiya olunur və konsolda göstərilir.
+
+Bu versiya **demo amaçlıdır** və gerçek bir oyun platforması deyil. Gerçek authentikasiya, e-poçt doğrulaması və veritabanı üçün ücretli xidmətlər (Vercel Postgres, Supabase, Resend və s.) tələb olunur. Bu reversiya yalınzca interfeksi və demo istifadəçi akışını göstərir.
+
+## Deployment Commands
+
+```bash
+# Install (empty deps will succeed)
+npm install
+
+# Development mode
+vercel dev
+
+# Production deployment
+vercel --prod
+```

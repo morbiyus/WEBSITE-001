@@ -1,0 +1,19 @@
+{
+  "name": "vazedgame",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VAZEDGAME — Black and Yellow gaming platform (authentication via Supabase)",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vercel dev",
+    "deploy": "vercel --prod",
+    "build": "echo 'VAZEDGAME: Static site - no build step required'"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.0",
+    "cookie": "^0.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
