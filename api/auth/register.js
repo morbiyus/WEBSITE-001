@@ -31,7 +31,7 @@ export default async function handler(req, res) {
   try {
     // Read request body using Node.js streams (@vercel/node does not have req.json())
     const body = await readRequestBody(req);
-    const { email, password, username } = body;
+    const { email, password, username } = JSON.parse(body);
 
     if (!email || !password || !username) {
       return res.status(400).json({
