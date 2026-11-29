@@ -103,6 +103,8 @@ export default async function handler(req, res) {
       if (signupData?.message) {
         if (signupData.message.includes('already registered') || signupData.message.includes('duplicate')) {
           errorMessage = 'Bu e-poçt ünvanı allaqen istifadə ediliyor.';
+        } else if (signupData.message.includes('confirmation email') || signupData.message.includes('email confirm')) {
+          errorMessage = 'E-poçt təsdiqləməsi xətası. Zəhmət olmasa, Supabase Dashboard-da email təsdiqləməsini söndürün.';
         } else {
           errorMessage = signupData.message;
         }
