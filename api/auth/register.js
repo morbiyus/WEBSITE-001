@@ -64,25 +64,43 @@ export default async function handler(req, res) {
     }
 
     // Register user via Supabase Auth
-    const signupResp = await fetch(`${supabaseUrl}/auth/v1/signup`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-      },
-      body: JSON.stringify({
-        email,
-        password,
-        options: {
-          data: {
-            username: username,
-          },
-          emailRedirectTo: `${supabaseUrl}/auth/callback`,
+    let signupResp;
+    let signupData;
+    try {
+      signupResp = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
         },
-      }),
-    });
+        body: JSON.stringify({
+          email,
+          password,
+          options: {
+            data: {
+              username: username,
+            },
+            emailRedirectTo: `${supabaseUrl}/auth/callback`,
+          },
+        }),
+      });
+    } catch (fetchErr) {
+      console.error('Registration fetch error:', fetchErr.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Server xətası: Supabase qoşulma xətası.'
+      });
+    }
 
-    const signupData = await signupResp.json();
+    try {
+      signupData = await signupResp.json();
+    } catch (parseErr) {
+      console.error('Registration parse error:', parseErr.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Server xətası: Cavab işlənmədi.'
+      });
+    }
 
     if (!signupResp.ok) {
       let errorMessage = 'Qeydiyyat xətası.';
@@ -108,7 +126,7 @@ export default async function handler(req, res) {
     });
 
   } catch (err) {
-    console.error('Registration error:', err.message);
+    console.error('Registration error:', err.name, err.message);
     return res.status(500).json({
       success: false,
       error: 'Server xətası baş verdi.',
