@@ -4,7 +4,7 @@
  * Endpoint: GET /api/auth/session (check session)
  *           POST /api/auth/session (handle auth operations: refresh, logout)
  *
- * Standard Vercel serverless function format.
+ * Standard Vercel serverless function format (@vercel/node).
  */
 
 export default async function handler(req, res) {
@@ -38,6 +38,19 @@ export default async function handler(req, res) {
   return res.status(405).json({
     success: false,
     error: 'Yalnız GET və POST əməliyyatları icazə verilir.'
+  });
+}
+
+/**
+ * Read request body from Node.js IncomingMessage.
+ * @vercel/node does not provide req.json() — use streams instead.
+ */
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString()));
+    req.on('error', (err) => reject(err));
   });
 }
 
@@ -131,7 +144,7 @@ async function handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey) {
       error: 'Oturum yenilənə bilmədi.',
     });
   } catch (err) {
-    console.error('Session check error:', err.message);
+    console.error('Session check error:', err.name, err.message);
     res.setHeader('Set-Cookie', [
       'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
       'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
@@ -148,7 +161,9 @@ async function handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey) {
  * Handle POST auth operations (login, refresh, logout)
  */
 async function handleAuthOperations(req, res, supabaseUrl, supabaseAnonKey) {
-  const { action } = await req.json();
+  // Read request body using Node.js streams (@vercel/node does not have req.json())
+  const body = await readRequestBody(req);
+  const { action } = JSON.parse(body || '{}');
 
   if (action === 'login') {
     return res.status(400).json({
@@ -202,7 +217,7 @@ async function handleAuthOperations(req, res, supabaseUrl, supabaseAnonKey) {
         refreshed: true,
       });
     } catch (err) {
-      console.error('Refresh error:', err.message);
+      console.error('Refresh error:', err.name, err.message);
       return res.status(500).json({
         success: false,
         error: 'Yeniləmə başa çatmadı.',

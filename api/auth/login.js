@@ -4,7 +4,7 @@
  * Endpoint: POST /api/auth/login
  *
  * Authentication via Supabase Auth using the password grant type.
- * Standard Vercel serverless function format.
+ * Standard Vercel serverless function format (@vercel/node).
  */
 
 export default async function handler(req, res) {
@@ -30,7 +30,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { email, password } = await req.json();
+    // Read request body using Node.js streams (@vercel/node does not have req.json())
+    const body = await readRequestBody(req);
+    const { email, password } = body;
 
     if (!email || !password) {
       return res.status(400).json({
@@ -80,10 +82,23 @@ export default async function handler(req, res) {
     }
 
   } catch (err) {
-    console.error('Login error:', err.message);
+    console.error('Login error:', err.name, err.message);
     return res.status(401).json({
       success: false,
       error: 'Xəta baş verdi. Yanlış credentials.',
     });
   }
+}
+
+/**
+ * Read request body from Node.js IncomingMessage.
+ * @vercel/node does not provide req.json() — use streams instead.
+ */
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString()));
+    req.on('error', (err) => reject(err));
+  });
 }

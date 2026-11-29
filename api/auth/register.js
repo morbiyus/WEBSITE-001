@@ -2,7 +2,7 @@
  * VAZEDGAME — Register
  *
  * Endpoint: POST /api/auth/register
- * Standard Vercel serverless function format.
+ * Standard Vercel serverless function format (@vercel/node).
  */
 
 export default async function handler(req, res) {
@@ -29,7 +29,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { email, password, username } = await req.json();
+    // Read request body using Node.js streams (@vercel/node does not have req.json())
+    const body = await readRequestBody(req);
+    const { email, password, username } = body;
 
     if (!email || !password || !username) {
       return res.status(400).json({
@@ -64,43 +66,25 @@ export default async function handler(req, res) {
     }
 
     // Register user via Supabase Auth
-    let signupResp;
-    let signupData;
-    try {
-      signupResp = await fetch(`${supabaseUrl}/auth/v1/signup`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: supabaseAnonKey,
-        },
-        body: JSON.stringify({
-          email,
-          password,
-          options: {
-            data: {
-              username: username,
-            },
-            emailRedirectTo: `${supabaseUrl}/auth/callback`,
+    const signupResp = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: supabaseAnonKey,
+      },
+      body: JSON.stringify({
+        email,
+        password,
+        options: {
+          data: {
+            username: username,
           },
-        }),
-      });
-    } catch (fetchErr) {
-      console.error('Registration fetch error:', fetchErr.message);
-      return res.status(500).json({
-        success: false,
-        error: 'Server xətası: Supabase qoşulma xətası.'
-      });
-    }
+          emailRedirectTo: `${supabaseUrl}/auth/callback`,
+        },
+      }),
+    });
 
-    try {
-      signupData = await signupResp.json();
-    } catch (parseErr) {
-      console.error('Registration parse error:', parseErr.message);
-      return res.status(500).json({
-        success: false,
-        error: 'Server xətası: Cavab işlənmədi.'
-      });
-    }
+    const signupData = await signupResp.json();
 
     if (!signupResp.ok) {
       let errorMessage = 'Qeydiyyat xətası.';
@@ -132,4 +116,17 @@ export default async function handler(req, res) {
       error: 'Server xətası baş verdi.',
     });
   }
+}
+
+/**
+ * Read request body from Node.js IncomingMessage.
+ * @vercel/node does not provide req.json() — use streams instead.
+ */
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', (chunk) => chunks.push(chunk));
+    req.on('end', () => resolve(Buffer.concat(chunks).toString()));
+    req.on('error', (err) => reject(err));
+  });
 }

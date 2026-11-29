@@ -3,7 +3,7 @@
  *
  * Endpoint: POST /api/auth/logout
  *
- * Standard Vercel serverless function format.
+ * Standard Vercel serverless function format (@vercel/node).
  */
 
 export default async function handler(req, res) {
