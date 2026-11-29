@@ -47,7 +47,7 @@
       }
       return `
         <button class="btn btn-outline" onclick="app.show('auth')">Daxil ol</button>
-        <button class="btn btn-yellow" onclick="app.show('signup')">Qeydiyyatdan Keç</button>
+        <button class="btn btn-yellow" onclick="app.show('auth', { mode: 'signup' })">Qeydiyyatdan Keç</button>
       `;
     },
 
@@ -384,7 +384,7 @@
             <input type="password" id="liPassword" placeholder="Şifrə">
           </div>
           <div style="text-align:right;margin:8px 0 6px;">
-            <a href="#" onclick="app.show('signup')" style="color:var(--yellow);font-size:0.9rem;">Hesabınız yoxdursa? Qeydiyyatdan Keç</a>
+            <a href="#" onclick="app.show('auth', { mode: 'signup' })" style="color:var(--yellow);font-size:0.9rem;">Hesabınız yoxdursa? Qeydiyyatdan Keç</a>
           </div>
           <button class="btn btn-yellow" onclick="app.login()">Daxil ol</button>
         `;
