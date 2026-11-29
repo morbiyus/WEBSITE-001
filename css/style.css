@@ -395,8 +395,8 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
 
 .step-actions{
   display:flex;
-  gap:10x;
-  margin-top:6x;
+  gap:10px;
+  margin-top:6px;
 }
 
 .step-indicator{
@@ -410,7 +410,7 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
 .step-nav{
   margin-top:26px;
   border-top:1px solid rgba(255,255,255,0.1);
-  padding-top:20x;
+  padding-top:20px;
   display:flex;
   justify-content:space-between;
   align-items:center;
@@ -422,7 +422,7 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
   height:5px;
   background:rgba(255,255,255,0.08);
   border-radius:3px;
-  margin-bottom:24x;
+  margin-bottom:24px;
   overflow:hidden;
 }
 .progress-bar{
@@ -438,7 +438,7 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
   display:flex;
   align-items:center;
   justify-content:center;
-  padding:40px 20x;
+  padding:40px 20px;
 }
 
 .profile-card{
@@ -453,42 +453,42 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
 
 .profile-actions{
   display:flex;
-  gap:12x;
+  gap:12px;
   justify-content:center;
   margin-top:14px;
 }
-.profile-actions .btn{flex:1;max-width:220x;}
-.profile-info{margin:24px 0;color:var(--gray);font-size:1.05x;}
+.profile-actions .btn{flex:1;max-width:220px;}
+.profile-info{margin:24px 0;color:var(--gray);font-size:1.05rem;}
 
 /* ========== FOOTER ========== */
 .footer{
   background:var(--black-2);
   border-top:1px solid rgba(255,210,0,0.12);
-  padding:46x 40x 34x;
+  padding:46px 40px 34px;
 }
 
-.footer .container{max-width:1100x;margin:0 auto;}
+.footer .container{max-width:1100px;margin:0 auto;}
 
 .footer-brand{
   display:flex;
   align-items:center;
-  gap:12x;
-  font-size:1.3x;
+  gap:12px;
+  font-size:1.3rem;
   font-weight:800;
-  margin-bottom:26x;
+  margin-bottom:26px;
   color:var(--white);
 }
-.footer-brand svg{width:30x;height:30x;}
+.footer-brand svg{width:30px;height:30px;}
 
-.footer-note{color:var(--gray);font-size:0.95x;margin-bottom:10x;}
+.footer-note{color:var(--gray);font-size:0.95rem;margin-bottom:10px;}
 .footer-email{
   color:var(--yellow);
   font-weight:700;
-  font-size:1.1x;
-  margin-bottom:20x;
+  font-size:1.1rem;
+  margin-bottom:20px;
   display:inline-block;
 }
-.footer-copy{color:var(--gray);font-size:0.85x;text-align:center;}
+.footer-copy{color:var(--gray);font-size:0.85rem;text-align:center;}
 
 /* ========== RESPONSIVE ========== */
 @media(max-width:768px){

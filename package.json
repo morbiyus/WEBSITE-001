@@ -6,7 +6,8 @@
   "main": "index.html",
   "scripts": {
     "dev": "vercel dev",
-    "deploy": "vercel --prod"
+    "deploy": "vercel --prod",
+    "build": "echo 'VAZEDGAME: Static site - no build step required'"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

@@ -1,72 +1,117 @@
-import { NextResponse } from 'next/server';
+/**
+ * VAZEDGAME — Register
+ *
+ * Endpoint: POST /api/auth/register
+ * Standard Vercel serverless function format.
+ */
 
-export async function POST(req) {
-  const isDemo = process.env.DEMO_MODE === 'true' && !process.env.SUPABASE_URL;
-  
-  if (isDemo) {
-    return NextResponse.json({ success: true, demo: true });
+export default async function handler(req, res) {
+  // CORS headers
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
   }
 
-  const { email, password, username } = await req.json();
-
-  if (!email || !password || !username) {
-    return NextResponse.json({ error: 'Bütün sahəlarni doldurun.' }, { status: 400 });
-  }
-
-  const userRegex = /^[a-zA-Z0-9_]{3,30}$/;
-  if (!userRegex.test(username)) {
-    return NextResponse.json({ error: 'İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.' }, { status: 400 });
-  }
-
-  const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,16}$/;
-  if (!passRegex.test(password)) {
-    return NextResponse.json({ error: 'Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.' }, { status: 400 });
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Yalnız POST əməliyyatı icazə verilir.' });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 
-  if (supabaseUrl && serviceKey) {
-    const usernameLower = username.toLowerCase().trim();
-    const checkRes = await fetch(`${supabaseUrl}/rest/v1/profiles?select=id&username_lower=eq.${encodeURIComponent(usernameLower)}&limit=1`, {
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`
-      }
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(500).json({
+      success: false,
+      error: 'Server xətası: Supabase konfiqurasiyası yoxdur.'
     });
-    if (checkRes.ok) {
-      const rows = await checkRes.json();
-      if (rows.length > 0) {
-        return NextResponse.json({ error: 'Bu istifadəçi adı allaqen daxil olub.' }, { status: 409 });
-      }
-    }
   }
 
   try {
-    const signupRes = await fetch(`${supabaseUrl}/auth/v1/signup`, {
+    const { email, password, username } = await req.json();
+
+    if (!email || !password || !username) {
+      return res.status(400).json({
+        success: false,
+        error: 'Bütün sahəlarni doldurun.'
+      });
+    }
+
+    // Validate username: 3-30 chars, letters/numbers/underscores only
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+      return res.status(400).json({
+        success: false,
+        error: 'İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.'
+      });
+    }
+
+    // Validate password: 6-16 chars, letter+number+special char
+    const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,16}$/;
+    if (!passRegex.test(password)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.'
+      });
+    }
+
+    // Validate email format
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Düzgün e-poçt ünvanı daxil edin.'
+      });
+    }
+
+    // Register user via Supabase Auth
+    const signupResp = await fetch(`${supabaseUrl}/auth/v1/signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        apikey: process.env.SUPABASE_ANON_KEY
+        apikey: supabaseAnonKey,
       },
       body: JSON.stringify({
         email,
         password,
-        data: { username }
-      })
+        options: {
+          data: {
+            username: username,
+          },
+          emailRedirectTo: `${supabaseUrl}/auth/callback`,
+        },
+      }),
     });
 
-    const signupData = await signupRes.json();
+    const signupData = await signupResp.json();
 
-    if (!signupRes.ok) {
-      if (signupData?.message?.includes('already registered')) {
-        return NextResponse.json({ error: 'Bu e-poçt ünvanı allaqen istifadə ediliyor.' }, { status: 409 });
+    if (!signupResp.ok) {
+      let errorMessage = 'Qeydiyyat xətası.';
+      if (signupData?.message) {
+        if (signupData.message.includes('already registered') || signupData.message.includes('duplicate')) {
+          errorMessage = 'Bu e-poçt ünvanı allaqen istifadə ediliyor.';
+        } else {
+          errorMessage = signupData.message;
+        }
       }
-      return NextResponse.json({ error: signupData?.message || 'Qeydiyyat xətası.' }, { status: signupRes.status });
+      return res.status(400).json({
+        success: false,
+        error: errorMessage,
+      });
     }
 
-    return NextResponse.json({ success: true, requireEmailVerification: false });
+    // Registration successful - no email confirmation required per product decision
+    return res.status(201).json({
+      success: true,
+      user: signupData.user,
+      requireEmailVerification: false,
+      message: 'Qeydiyyat uğurla tamamlandı. E-poçt doğrulaması tələb edilmir.',
+    });
+
   } catch (err) {
-    return NextResponse.json({ error: 'Server xətası: Supabase konfiqurasiyası yoxdur.' }, { status: 500 });
+    console.error('Registration error:', err.message);
+    return res.status(500).json({
+      success: false,
+      error: 'Server xətası baş verdi.',
+    });
   }
 }

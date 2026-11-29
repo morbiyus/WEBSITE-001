@@ -1,7 +1,8 @@
--- VAZEDGAME — Final Profiles Migration (Fixed Index Syntax)
+-- VAZEDGAME — Profiles Migration
 -- Supabase SQL Editor'da tek seferde çalıştır
+-- Eski kullanıcı verilerine zarar vermemelidir.
 
--- 1. Tablo oluştur
+-- 1. Tablo oluştur (eğer yoksa)
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
   username TEXT NOT NULL,
@@ -12,15 +13,14 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   username_lower TEXT GENERATED ALWAYS AS (LOWER(username)) STORED
 );
 
--- 2. Case-insensitive unique index (schema prefix index adından KALDIRILDI)
-DROP INDEX IF EXISTS profiles_username_unique;
+-- 2. Case-insensitive unique index (eğer yoksa)
 CREATE UNIQUE INDEX IF NOT EXISTS profiles_username_unique
   ON public.profiles (username_lower);
 
--- 3. RLS Etkinleştir
+-- 3. RLS Etkinleştir (eğer etkin değilse)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
--- 4. Politikalar
+-- 4. Politikalar (varsa yenilə, yoxdarsa yarat)
 DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
 CREATE POLICY "Users can read own profile" ON public.profiles
   FOR SELECT USING (auth.uid() = id);
@@ -59,7 +59,7 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_on_auth_user_created();
 
--- 7. Eski kullanıcılar için backfill
+-- 7. Eski kullanıcılar için backfill (var olan profilləri silməz)
 INSERT INTO public.profiles (id, username, created_at, updated_at)
 SELECT
   u.id,
@@ -74,8 +74,3 @@ WHERE NOT EXISTS (
   SELECT 1 FROM public.profiles p WHERE p.id = u.id
 )
 ON CONFLICT (id) DO NOTHING;
-
--- 8. Email doğrulama kapatıldıysa eski kullanıcıları onayla
-UPDATE auth.users
-SET email_confirmed_at = NOW()
-WHERE email_confirmed_at IS NULL;

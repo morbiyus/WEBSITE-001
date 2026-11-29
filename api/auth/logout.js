@@ -1,32 +1,52 @@
-import { NextResponse } from 'next/server';
-import { serialize } from 'cookie';
+/**
+ * VAZEDGAME — Logout
+ *
+ * Endpoint: POST /api/auth/logout
+ *
+ * Standard Vercel serverless function format.
+ */
 
-export async function POST(req) {
-  const cookies = req.headers.get('cookie') || '';
-  const refreshToken = cookies.match(/supabase_refresh_token=([^;]+)/)?.[1];
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-  if (refreshToken && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
-    try {
-      await fetch(`${process.env.SUPABASE_URL}/auth/v1/logout`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: process.env.SUPABASE_ANON_KEY },
-        body: JSON.stringify({ refresh_token: refreshToken })
-      });
-    } catch {}
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
   }
 
-  const opts = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    expires: new Date(0)
-  };
+  if (req.method !== 'POST') {
+    return res.status(405).json({ error: 'Yalnız POST əməliyyatı icazə verilir.' });
+  }
 
-  const nextRes = NextResponse.json({ success: true });
-  nextRes.headers.set('Set-Cookie', [
-    serialize('supabase_access_token', '', opts),
-    serialize('supabase_refresh_token', '', opts)
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+  const cookie = req.headers.cookie || '';
+  const refreshMatch = cookie.match(/supabase_refresh_token=([^;]+)/);
+
+  if (refreshMatch && supabaseUrl && supabaseAnonKey) {
+    try {
+      await fetch(`${supabaseUrl}/auth/v1/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
+        },
+        body: JSON.stringify({ refresh_token: refreshMatch[1] }),
+      });
+    } catch (err) {
+      console.error('Supabase logout error:', err.message);
+    }
+  }
+
+  // Clear both cookies
+  const expires = new Date(0).toUTCString();
+  res.setHeader('Set-Cookie', [
+    `supabase_access_token=; Path=/; HttpOnly; Secure; SameSite=Strict; Expires=${expires}`,
+    `supabase_refresh_token=; Path=/; HttpOnly; Secure; SameSite=Strict; Expires=${expires}`,
   ]);
-  return nextRes;
+
+  return res.status(200).json({
+    success: true,
+    message: 'Sistemdən çıxış etdiniz.',
+  });
 }

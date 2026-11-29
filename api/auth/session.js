@@ -1,75 +1,246 @@
-import { NextResponse } from 'next/server';
-import { serialize } from 'cookie';
+/**
+ * VAZEDGAME — Session Check and Management
+ *
+ * Endpoint: GET /api/auth/session (check session)
+ *           POST /api/auth/session (handle auth operations: refresh, logout)
+ *
+ * Standard Vercel serverless function format.
+ */
 
-function setAuthCookies(res, accessToken, refreshToken) {
-  const secure = process.env.NODE_ENV === 'production';
-  const opts = {
-    httpOnly: true,
-    secure,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 60 * 60 * 24 * 30
-  };
-  res.headers.set('Set-Cookie', [
-    serialize('supabase_access_token', accessToken, opts),
-    serialize('supabase_refresh_token', refreshToken, { ...opts, maxAge: 60 * 60 * 24 * 30 })
-  ]);
+export default async function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end();
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(500).json({
+      success: false,
+      error: 'Server xətası: Supabase konfiqurasiyası yoxdur.'
+    });
+  }
+
+  // GET: check current session
+  if (req.method === 'GET') {
+    return handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey);
+  }
+
+  // POST: authentication operations
+  if (req.method === 'POST') {
+    return handleAuthOperations(req, res, supabaseUrl, supabaseAnonKey);
+  }
+
+  return res.status(405).json({
+    success: false,
+    error: 'Yalnız GET və POST əməliyyatları icazə verilir.'
+  });
 }
 
-export async function POST(req) {
-  const { action, email, password, refreshToken } = await req.json();
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const anonKey = process.env.SUPABASE_ANON_KEY;
+/**
+ * Check current session via Supabase /auth/v1/user
+ */
+async function handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey) {
+  const cookie = req.headers.cookie || '';
+  const accessMatch = cookie.match(/supabase_access_token=([^;]+)/);
+  const refreshMatch = cookie.match(/supabase_refresh_token=([^;]+)/);
 
-  if (!supabaseUrl || !anonKey) {
-    return NextResponse.json({ error: 'Server xətası: Supabase konfiqurasiyası yoxdur.' }, { status: 500 });
-  }
-
-  if (action === 'login' && email && password) {
-    const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: anonKey },
-      body: JSON.stringify({ email, password })
+  if (!accessMatch) {
+    res.setHeader('Set-Cookie', [
+      'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+      'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+    ]);
+    return res.status(401).json({
+      success: false,
+      authenticated: false,
+      error: 'Oturum yoxlanmadı.',
     });
-    const data = await res.json();
-    if (!res.ok) {
-      return NextResponse.json({ error: 'Yanlış e-poçt və ya şifrə. Daxil olma imkan yoxdur.' }, { status: 401 });
-    }
-    const nextRes = NextResponse.json({ success: true, user: data.user });
-    setAuthCookies(nextRes, data.access_token, data.refresh_token);
-    return nextRes;
   }
 
-  if (action === 'check') {
-    const cookies = req.headers.get('cookie') || '';
-    const accessToken = cookies.match(/supabase_access_token=([^;]+)/)?.[1];
+  const accessToken = accessMatch[1];
 
-    if (accessToken) {
-      const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
-        headers: { apikey: anonKey, Authorization: `Bearer ${accessToken}` }
-      });
-      if (userRes.ok) {
-        const user = await userRes.json();
-        return NextResponse.json({ success: true, user });
+  try {
+    const resp = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        'apikey': supabaseAnonKey,
+        'Authorization': `Bearer ${accessToken}`,
+      },
+    });
+
+    if (resp.ok) {
+      const data = await resp.json();
+      if (data && data.user) {
+        // Session valid - refresh cookies
+        const maxAge = 60 * 60 * 24 * 30;
+        res.setHeader('Set-Cookie', [
+          `supabase_access_token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+          refreshMatch
+            ? `supabase_refresh_token=${refreshMatch[1]}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`
+            : 'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+        ]);
+        return res.status(200).json({
+          success: true,
+          authenticated: true,
+          user: data.user,
+        });
       }
     }
 
-    if (refreshToken) {
-      const refRes = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+    // Token invalid or expired - try refresh
+    if (refreshMatch) {
+      const refreshResp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: anonKey },
-        body: JSON.stringify({ refresh_token: refreshToken })
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
+        },
+        body: JSON.stringify({ refresh_token: refreshMatch[1] }),
       });
-      if (refRes.ok) {
-        const tokens = await refRes.json();
-        const nextRes = NextResponse.json({ success: true, user: tokens.user });
-        setAuthCookies(nextRes, tokens.access_token, tokens.refresh_token);
-        return nextRes;
+
+      if (refreshResp.ok) {
+        const tokens = await refreshResp.json();
+        if (tokens.session && tokens.session.access_token && tokens.session.refresh_token) {
+          const maxAge = Math.floor(tokens.session.expires_in / 1000);
+          res.setHeader('Set-Cookie', [
+            `supabase_access_token=${tokens.session.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+            `supabase_refresh_token=${tokens.session.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+          ]);
+          return res.status(200).json({
+            success: true,
+            authenticated: true,
+            user: tokens.session.user,
+            refreshed: true,
+          });
+        }
       }
     }
 
-    return NextResponse.json({ error: 'Oturum tapılmadı.' }, { status: 401 });
+    // Refresh failed - clear cookies
+    res.setHeader('Set-Cookie', [
+      'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+      'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+    ]);
+    return res.status(401).json({
+      success: false,
+      authenticated: false,
+      error: 'Oturum yenilənə bilmədi.',
+    });
+  } catch (err) {
+    console.error('Session check error:', err.message);
+    res.setHeader('Set-Cookie', [
+      'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+      'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+    ]);
+    return res.status(500).json({
+      success: false,
+      authenticated: false,
+      error: 'Oturum yoxlanmasında xəta baş verdi.',
+    });
+  }
+}
+
+/**
+ * Handle POST auth operations (login, refresh, logout)
+ */
+async function handleAuthOperations(req, res, supabaseUrl, supabaseAnonKey) {
+  const { action } = await req.json();
+
+  if (action === 'login') {
+    return res.status(400).json({
+      success: false,
+      error: 'Login əməliyyatı /api/auth/login endpointundan icra edilməlidir.',
+    });
   }
 
-  return NextResponse.json({ error: 'Naməlum əməliyyat.' }, { status: 400 });
+  if (action === 'refresh') {
+    const cookie = req.headers.cookie || '';
+    const refreshMatch = cookie.match(/supabase_refresh_token=([^;]+)/);
+
+    if (!refreshMatch) {
+      return res.status(401).json({
+        success: false,
+        error: 'Təcildə ediləcək yeniləmə tokeni tapılmadı.',
+      });
+    }
+
+    try {
+      const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: supabaseAnonKey,
+        },
+        body: JSON.stringify({ refresh_token: refreshMatch[1] }),
+      });
+
+      if (!resp.ok) {
+        res.setHeader('Set-Cookie', [
+          'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+          'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+        ]);
+        return res.status(401).json({
+          success: false,
+          error: 'Yeniləmə tokeni etibarsızdır.',
+        });
+      }
+
+      const tokens = await resp.json();
+      const maxAge = Math.floor(tokens.session.expires_in / 1000);
+      res.setHeader('Set-Cookie', [
+        `supabase_access_token=${tokens.session.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+        `supabase_refresh_token=${tokens.session.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+      ]);
+      return res.status(200).json({
+        success: true,
+        authenticated: true,
+        user: tokens.session.user,
+        refreshed: true,
+      });
+    } catch (err) {
+      console.error('Refresh error:', err.message);
+      return res.status(500).json({
+        success: false,
+        error: 'Yeniləmə başa çatmadı.',
+      });
+    }
+  }
+
+  if (action === 'logout') {
+    const cookie = req.headers.cookie || '';
+    const refreshMatch = cookie.match(/supabase_refresh_token=([^;]+)/);
+
+    if (refreshMatch) {
+      try {
+        await fetch(`${supabaseUrl}/auth/v1/logout`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: supabaseAnonKey,
+          },
+          body: JSON.stringify({ refresh_token: refreshMatch[1] }),
+        });
+      } catch (err) {
+        console.error('Supabase logout error:', err.message);
+      }
+    }
+
+    res.setHeader('Set-Cookie', [
+      'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+      'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+    ]);
+    return res.status(200).json({
+      success: true,
+      message: 'Sistemdən çıxış etdiniz.',
+    });
+  }
+
+  return res.status(400).json({
+    success: false,
+    error: 'Naməlum əməliyyat.',
+  });
 }

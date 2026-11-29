@@ -1,8 +1,5 @@
-/* ========== VAZEDGAME — App Logic (Supabase Auth, Zero Budget Frontend) ========== */
+/* ========== VAZEDGAME — Professional Gaming Platform ========== */
 (function(){
-  const STORAGE_DEMO_SESSION = 'vz_demo_session';
-  const DEMO_MODE = true;
-
   const app = {
     currentPage: 'home',
     session: null,
@@ -11,38 +8,24 @@
     init(){
       this.bindNav();
       this.bindGlobal();
+      this.checkAuthState();
       this.renderGames();
       this.updateNav();
-      this.checkDemoSession();
       this.show('home');
     },
 
-    /* ---------- Demo Session Management (sessionStorage only, no passwords) ---------- */
-    checkDemoSession(){
-      try {
-        const raw = sessionStorage.getItem(STORAGE_DEMO_SESSION);
-        if (raw) {
-          const data = JSON.parse(raw);
-          if (data && data.username && data.demo === true) {
-            this.session = { username: data.username, email: data.email || '', demo: true };
-          }
-        }
-      } catch (err) {
-        console.warn('Demo session read failed:', err);
+    /* ---------- Authentication State ---------- */
+    checkAuthState(){
+      const accessToken = document.cookie.replace(/(^|; )supabase_access_token=([^;]*)/, (m, __, v) => v);
+      const refreshToken = document.cookie.replace(/(^|; )supabase_refresh_token=([^;]*)/, (m, __, v) => v);
+
+      if(accessToken && refreshToken){
+        this.session = { accessToken, refreshToken, loggedIn: true };
+        this.updateNav();
+      } else {
+        this.session = { loggedIn: false };
+        this.updateNav();
       }
-      this.updateNav();
-    },
-
-    setDemoSession(username, email){
-      this.session = { username, email, demo: true };
-      sessionStorage.setItem(STORAGE_DEMO_SESSION, JSON.stringify({
-        username,
-        email,
-        demo: true,
-        createdAt: Date.now()
-      }));
-      this.updateNav();
-      this.show('home');
     },
 
     /* ---------- Navigation ---------- */
@@ -55,16 +38,16 @@
     },
 
     navHtml() {
-      if(this.session) {
+      if(this.session && this.session.loggedIn){
         return `
-          <span class="nav-user">Salam, <b>${this.escape(this.session.username)}</b> <span style="font-size:.75rem;opacity:.7;">${this.session.demo ? '(demo)' : ''}</span></span>
+          <span class="nav-user">Salam, <b>${this.escape(this.session.username)}</b></span>
           <button class="btn btn-yellow" onclick="app.show('profile')">Profil</button>
           <button class="btn btn-yellow" onclick="app.logout()">Çıxış</button>
         `;
       }
       return `
         <button class="btn btn-outline" onclick="app.show('auth')">Daxil ol</button>
-        <button class="btn btn-yellow" onclick="app.show('auth',{mode:'signup'})">Qeydiyyatdan Keç</button>
+        <button class="btn btn-yellow" onclick="app.show('signup')">Qeydiyyatdan Keç</button>
       `;
     },
 
@@ -91,6 +74,7 @@
 
       this.currentPage = page;
       this.onPageShow(page, data || {});
+      window.scrollTo(0,0);
     },
 
     onPageShow(page, data) {
@@ -100,23 +84,26 @@
         this.renderGames();
       } else if(page === 'profile') {
         this.renderProfile();
+      } else if(page === 'signup') {
+        this.showSignup();
+      } else if(page === 'snake') {
+        this.initSnakeGame();
       }
-      window.scrollTo(0,0);
     },
 
     /* ---------- Games ---------- */
     renderGames() {
       const games = [
-        {id:'clicker',title:'Klikləyici',icon:'🖱️',desc:'Sadə klikləmə oyunu. Hələ hazırlanma mərhələsindədir.', comingSoon: true},
-        {id:'memory',title:'Yaddaş Oyunu',icon:'🧠',desc:'Eyni kartları tapın. Hələ hazırlanma mərhəlesindedir.', comingSoon: true},
-        {id:'snake',title:'İlan',icon:'🐍',desc:'İlan oyunu. Hələ hazırlanma mərhəlesindedir.', comingSoon: true}
+        {id:'clicker',title:'Klikləyici',icon:'🖱️',desc:'Sadə klikləmə oyunu.', status:'comingSoon'},
+        {id:'memory',title:'Yaddaş Oyunu',icon:'🧠',desc:'Eyni kartları tapın.', status:'comingSoon'},
+        {id:'snake',title:'Snake Oyunu',icon:'🐍',desc:'Strateji oyun.', status:'playable'}
       ];
       const html = games.map(g=>`
-        <div class="game-card${g.comingSoon ? ' coming-soon' : ''}" onclick="app.playGame('${g.id}')">
+        <div class="game-card${g.status === 'comingSoon' ? ' coming-soon' : ''}" onclick="app.launchGame('${g.id}')">
           <span class="icon">${g.icon}</span>
           <h3>${this.escape(g.title)}</h3>
           <p>${this.escape(g.desc)}</p>
-          ${g.comingSoon ? '<div class="coming-soon-badge">Tezliklə</div>' : ''}
+          ${g.status === 'comingSoon' ? '<div class="coming-soon-badge">Tezliklə</div>' : '<button class="btn btn-small play-btn">Oynat</button>'}
         </div>
       `).join('');
       const grid = document.getElementById('gamesGrid');
@@ -125,45 +112,269 @@
       if(gridPage) gridPage.innerHTML = html;
     },
 
-    playGame(id) {
-      if(!this.session) {
-        this.toast('Oynamaq üçün əvvəlcə daxil olun.');
+    launchGame(id) {
+      if(id === 'snake') {
+        this.show('snake');
+      } else {
+        this.toast('Oynamaq üçün daxil olun.');
         this.show('auth');
-        return;
       }
-      this.toast(`"${id}" oyunu demo rejimdədir.`);
     },
 
+    /* ---------- SNAKE GAME ---------- */
+    snake: {
+      gridSize: 20,
+      tileSize: 20,
+      direction: {x: 1, y: 0},
+      nextDirection: {x: 1, y: 0},
+      interval: null,
+      isPaused: false,
+      score: 0,
+      highScore: parseInt(localStorage.getItem('snakeHighScore') || '0', 10),
+      segments: [],
+      particles: []
+    },
+
+    initSnakeGame(){
+      const gameArea = document.getElementById('snake-game-area');
+      if(!gameArea) return;
+
+      // Cleanup any existing interval, event listeners, and game-over overlay
+      this.cleanupControls();
+      clearInterval(this.snake.interval);
+      const existingOverlay = document.querySelector('.game-over');
+      if(existingOverlay) existingOverlay.remove();
+
+      gameArea.innerHTML = '';
+      const gridCount = this.snake.gridSize;
+      for(let i = 0; i < gridCount * gridCount; i++){
+        const tile = document.createElement('div');
+        tile.className = 'snake-tile';
+        tile.dataset.index = i;
+        gameArea.appendChild(tile);
+      }
+
+      const startPos = Math.floor((gridCount * gridCount) / 2);
+      this.snake.segments = [startPos, startPos - gridCount, startPos - (2 * gridCount)];
+      this.snake.direction = {x: 1, y: 0};
+      this.snake.nextDirection = {x: 1, y: 0};
+      this.snake.isPaused = false;
+      this.snake.score = 0;
+
+      document.getElementById('snake-score').textContent = '0';
+      document.getElementById('snake-highscore').textContent = this.snake.highScore;
+
+      this.foodPos = this.spawnFood();
+      this.drawSnake();
+      this.drawFood();
+
+      this.setupControls();
+
+      clearInterval(this.snake.interval);
+      this.snake.interval = setInterval(() => this.gameLoop(), 150);
+    },
+
+    spawnFood(){
+      const gridCount = this.snake.gridSize;
+      let newPos;
+      let valid = false;
+      while(!valid){
+        newPos = Math.floor(Math.random() * (gridCount * gridCount));
+        valid = !this.snake.segments.includes(newPos);
+      }
+      return newPos;
+    },
+
+    drawSnake(){
+      const tiles = document.querySelectorAll('.snake-tile');
+      tiles.forEach((tile) => {
+        const idx = parseInt(tile.dataset.index);
+        tile.classList.remove('snake-body', 'snake-head');
+        if(this.snake.segments.includes(idx)){
+          tile.classList.add(this.snake.segments[0] === idx ? 'snake-head' : 'snake-body');
+        }
+      });
+    },
+
+    drawFood(){
+      const tiles = document.querySelectorAll('.snake-tile');
+      tiles.forEach(tile => tile.classList.remove('food'));
+      const foodTile = document.querySelector(`[data-index="${this.foodPos}"]`);
+      if(foodTile) foodTile.classList.add('food');
+    },
+
+    setupControls(){
+      const keyHandler = (e) => {
+        if(e.key === 'ArrowUp' && this.snake.direction.y !== 1){
+          this.snake.nextDirection = {x: 0, y: -1};
+        } else if(e.key === 'ArrowDown' && this.snake.direction.y !== -1){
+          this.snake.nextDirection = {x: 0, y: 1};
+        } else if(e.key === 'ArrowLeft' && this.snake.direction.x !== 1){
+          this.snake.nextDirection = {x: -1, y: 0};
+        } else if(e.key === 'ArrowRight' && this.snake.direction.x !== -1){
+          this.snake.nextDirection = {x: 1, y: 0};
+        } else if(e.key === 'p' || e.key === 'P'){
+          this.togglePause();
+        } else if(e.key === 'r' || e.key === 'R'){
+          this.restartGame();
+        }
+      };
+      document.addEventListener('keydown', keyHandler);
+      this.snake._keyHandler = keyHandler;
+
+      const gameArea = document.getElementById('snake-game-area');
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      gameArea.addEventListener('touchstart', (e) => {
+        touchStartX = e.changedTouches[0].clientX;
+        touchStartY = e.changedTouches[0].clientY;
+      }, {passive: false});
+
+      gameArea.addEventListener('touchend', (e) => {
+        const diffX = e.changedTouches[0].clientX - touchStartX;
+        const diffY = e.changedTouches[0].clientY - touchStartY;
+
+        if(Math.abs(diffX) > Math.abs(diffY)){
+          if(diffX > 30 && this.snake.direction.x !== 1){
+            this.snake.nextDirection = {x: -1, y: 0};
+          } else if(diffX < -30 && this.snake.direction.x !== -1){
+            this.snake.nextDirection = {x: 1, y: 0};
+          }
+        } else {
+          if(diffY > 30 && this.snake.direction.y !== 1){
+            this.snake.nextDirection = {x: 0, y: -1};
+          } else if(diffY < -30 && this.snake.direction.y !== -1){
+            this.snake.nextDirection = {x: 0, y: 1};
+          }
+        }
+      }, {passive: false});
+    },
+
+    cleanupControls(){
+      if(this.snake._keyHandler){
+        document.removeEventListener('keydown', this.snake._keyHandler);
+        this.snake._keyHandler = null;
+      }
+    },
+
+    gameLoop(){
+      if(this.snake.isPaused) return;
+
+      this.snake.direction = {...this.snake.nextDirection};
+
+      const head = this.snake.segments[0];
+      const gridCount = this.snake.gridSize;
+      let newHead;
+
+      switch(this.snake.direction.x){
+        case 1: newHead = head + 1; break;
+        case -1: newHead = head - 1; break;
+        default: newHead = head;
+      }
+      switch(this.snake.direction.y){
+        case 1: newHead = head + gridCount; break;
+        case -1: newHead = head - gridCount; break;
+        default: break;
+      }
+
+      // Wall collision (no wrap-around)
+      if(newHead < 0 || newHead >= gridCount * gridCount || this.snake.segments.includes(newHead)){
+        this.gameOver();
+        return;
+      }
+
+      // Edge wrapping prevention
+      if((head % gridCount === 0 && this.snake.direction.x === -1) ||
+         (head % gridCount === gridCount - 1 && this.snake.direction.x === 1)) {
+        this.gameOver();
+        return;
+      }
+
+      this.snake.segments.unshift(newHead);
+
+      if(newHead === this.foodPos){
+        this.snake.score++;
+        document.getElementById('snake-score').textContent = this.snake.score;
+        if(this.snake.score > this.snake.highScore){
+          this.snake.highScore = this.snake.score;
+          localStorage.setItem('snakeHighScore', this.snake.score.toString());
+          document.getElementById('snake-highscore').textContent = this.snake.highScore;
+        }
+        this.foodPos = this.spawnFood();
+        this.drawFood();
+      } else {
+        this.snake.segments.pop();
+      }
+
+      this.drawSnake();
+    },
+
+    togglePause(){
+      this.snake.isPaused = !this.snake.isPaused;
+      const btn = document.querySelector('.pause-btn');
+      if(btn){
+        btn.textContent = this.snake.isPaused ? 'Başla' : 'Dur';
+      }
+      this.toast(this.snake.isPaused ? 'Oynama durduruldu.' : 'Oynağa qaydıldı.');
+    },
+
+    restartGame(){
+      const existingOverlay = document.querySelector('.game-over');
+      if(existingOverlay) existingOverlay.remove();
+
+      const gridCount = this.snake.gridSize;
+      const startPos = Math.floor((gridCount * gridCount) / 2);
+      this.snake.segments = [startPos, startPos - gridCount, startPos - (2 * gridCount)];
+      this.snake.direction = {x: 1, y: 0};
+      this.snake.nextDirection = {x: 1, y: 0};
+      this.snake.isPaused = false;
+      this.snake.score = 0;
+      document.getElementById('snake-score').textContent = '0';
+      this.foodPos = this.spawnFood();
+      this.drawFood();
+      this.drawSnake();
+      clearInterval(this.snake.interval);
+      this.snake.interval = setInterval(() => this.gameLoop(), 150);
+    },
+
+    gameOver(){
+      clearInterval(this.snake.interval);
+      const overlay = document.createElement('div');
+      overlay.className = 'game-over';
+      overlay.innerHTML = `
+        <div style="position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.8);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;">
+          <h2 style="color:#FFD200;">Oyun Bitdi</h2>
+          <p style="margin:10px 0;color:#fff;">Skor: ${this.snake.score}</p>
+          <button class="btn btn-yellow" onclick="app.restartGame()">Yenilə</button>
+          <button class="btn btn-outline" onclick="app.show('profile')">Profil</button>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+    },
+
+    /* ---------- PROFILE ---------- */
     renderProfile() {
-      if(!this.session) return;
+      if(!this.session || !this.session.loggedIn) return;
       document.getElementById('profileInfo').innerHTML = `
         <div><b>İstifadəçi:</b> ${this.escape(this.session.username)}</div>
         <div><b>E-poçt:</b> ${this.escape(this.session.email || '—')}</div>
-        <div><b>Rejim:</b> ${this.session.demo ? 'Demo (test)' : 'Actual (real)'}</div>
+        <div><b>Skor:</b> ${this.snake.score || 0}</div>
       `;
     },
 
-    /* ---------- AUTH (Supabase Auth via API) ---------- */
+    /* ---------- AUTH ---------- */
     authInit(data) {
       const mode = data.mode || 'login';
-      this.signupState = {
-        step: 1,
-        username: '',
-        email: '',
-        password: '',
-        confirmPassword: '',
-        verifyError: '',
-        sending: false
-      };
-      this.renderAuth(mode);
+      this.showAuth(mode);
     },
 
-    renderAuth(mode) {
+    showAuth(mode) {
       const card = document.getElementById('authCard');
       if(mode === 'login') {
         card.innerHTML = `
-          <h2>Daxil ol (Auth Rejim)</h2>
-          <p class="hint">Server validated credentials. Supabase authentication.</p>
+          <h2>Daxil ol</h2>
+          <p class="hint">Email və şifrə ilə giriş.</p>
           <div class="form-group">
             <label>E-poçt ünvanı</label>
             <input type="email" id="liEmail" placeholder="ad@mail.com">
@@ -173,307 +384,111 @@
             <input type="password" id="liPassword" placeholder="Şifrə">
           </div>
           <div style="text-align:right;margin:8px 0 6px;">
-            <a href="#" onclick="app.authInit({mode:'signup'})" style="color:var(--yellow);font-size:0.9rem;">Hesabınız yoxdursa? Qeydiyyatdan Keç</a>
+            <a href="#" onclick="app.show('signup')" style="color:var(--yellow);font-size:0.9rem;">Hesabınız yoxdursa? Qeydiyyatdan Keç</a>
           </div>
-          <button class="btn btn-yellow" style="width:100%;" onclick="app.login()">Daxil ol</button>
+          <button class="btn btn-yellow" onclick="app.login()">Daxil ol</button>
         `;
       } else {
-        this.renderSignupStep();
+        this.showSignup();
       }
     },
 
-    /* ---------- 4-STEP Signup with ALL 4 Fields ---------- */
-    renderSignupStep() {
-      const s = this.signupState;
-      const pct = Math.round(((s.step-1)/4)*100); // 4 steps
-
-      let content = `
-        <h2>Qeydiyyatdan Keç (Auth Rejim)</h2>
-        <p class="hint">Four-stage quyidiqda ibarət tamamlayin. Server validated.</p>
-        <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
-        <div class="step-indicator">${s.step}/4</div>
-      `;
-
-      if(s.step === 1) {
-        content += `
-          <div class="form-group">
-            <label>1. İstifadəçi adı (Username) yaradyn</label>
-            <input type="text" id="suUsername" value="${this.escape(s.username)}" placeholder="Məsələn: vazed_123" maxlength="30">
-            <div class="err-msg" id="errUsername"></div>
-            <div class="hint" style="margin-top:6px;color:var(--gray);font-size:.85rem;">Yalnız hərf, rəqəm və alt xətt (_) istifadə edə bilərsiniz. Təkrarlanmayan. En az 3 simvol.</div>
-          </div>
-          <div class="step-actions">
-            <button class="btn btn-yellow" onclick="app.nextStep()">İrəli</button>
-          </div>
-        `;
-      } else if(s.step === 2) {
-        content += `
-          <div class="form-group">
-            <label>2. E-poçt ünvanı (Email)</label>
-            <input type="email" id="suEmail" value="${this.escape(s.email)}" placeholder="ad@mail.com">
-            <div class="err-msg" id="errEmail"></div>
-            <div class="hint" style="margin-top:6px;color:var(--gray);font-size:.85rem;">Dəlogan needed: username validity.</div>
-          </div>
-          <div class="step-actions">
-            <button class="btn btn-outline" onclick="app.prevStep()">← Geri</button>
-            <button class="btn btn-yellow" onclick="app.nextStep()">İrəli</button>
-          </div>
-        `;
-      } else if(s.step === 3) {
-        content += `
-          <div class="form-group">
-            <label>3. Şifrə yaradın</label>
-            <input type="password" id="suPassword" value="${this.escape(s.password)}" placeholder="Ən azı 6, ən çox 16 simvol">
-            <div class="err-msg" id="errPassword"></div>
-            <div class="hint" style="margin-top:6px;color:var(--gray);font-size:.85rem;">Şifrə 6–16 simvol olmalı, ən azı 1 hərf, 1 rəqəm, 1 xüsusi simvol (@#$%&*) içərsənmalıdır.</div>
-          </div>
-          <div class="step-actions">
-            <button class="btn btn-outline" onclick="app.prevStep()">← Geri</button>
-            <button class="btn btn-yellow" onclick="app.nextStep()">İrəli</button>
-          </div>
-        `;
-      } else if(s.step === 4) {
-        content += `
-          <div class="form-group">
-            <label>4. Şifrəni təkrarla</label>
-            <input type="password" id="suConfirm" placeholder="Şifrəni yenidən daxil edin">
-            <div class="err-msg" id="errConfirm"></div>
-          </div>
-          <div class="form-group" style="margin-top:12px;">
-            <label>e-poçt ünvanı (Supabase doğrulama ≤gəcər)</label>
-            <input type="email" id="suEmailFinal" value="${this.escape(s.email)}" placeholder="ad@mail.com">
-            <div class="err-msg" id="errEmailFinal"></div>
-            <div class="hint" style="margin-top:6px;color:var(--gray);font-size:.85rem;">Supabase e-poçt doğrulama xidməti aktivləşdirilə bilər.</div>
-          </div>
-          <div class="step-actions" style="margin-top:14px;">
-            <button class="btn btn-outline" onclick="app.prevStep()">← Geri</button>
-            <button class="btn btn-yellow" onclick="app.finishSignup()" ${s.sending ? 'disabled' : ''}>
-              ${s.sending ? 'Yaddaşlanılır…' : 'Qeydiyyatı Bitir (Auth)'}
-            </button>
-          </div>
-        `;
-      }
-
-      content += `
-        <div class="step-nav" style="margin-top:22px;">
-          <span>Artıq hesabınız var?</span>
-          <button class="btn btn-outline" style="padding:6px 14px;font-size:.9rem;" onclick="app.authInit({mode:'login'})">Daxil ol</button>
+    showSignup() {
+      const card = document.getElementById('authCard');
+      card.innerHTML = `
+        <h2>Qeydiyyatdan Keç</h2>
+        <p class="hint">İstifadəçi adı, email və şifrə ilə qeydiyyat.</p>
+        <div class="form-group">
+          <label>İstifadəçi adı</label>
+          <input type="text" id="suUsername" placeholder="vazed_123" maxlength="30">
+          <div class="err-msg" id="errUsername"></div>
+        </div>
+        <div class="form-group">
+          <label>E-poçt ünvanı</label>
+          <input type="email" id="suEmail" placeholder="ad@mail.com">
+          <div class="err-msg" id="errEmail"></div>
+        </div>
+        <div class="form-group">
+          <label>Şifrə</label>
+          <input type="password" id="suPassword" placeholder="Şifrə">
+          <div class="err-msg" id="errPassword"></div>
+        </div>
+        <div class="form-group">
+          <label>Şifrəni təkrarla</label>
+          <input type="password" id="suConfirm" placeholder="Şifrəni yenidən daxil edin">
+          <div class="err-msg" id="errConfirm"></div>
+        </div>
+        <div class="step-actions">
+          <button class="btn btn-outline" onclick="app.register()">Qeydiyyatdan Keç</button>
         </div>
       `;
-
-      card.innerHTML = content;
-      this.bindSignupInputs();
     },
 
-    bindSignupInputs() {
-      const s = this.signupState;
-      const uInp = document.getElementById('suUsername');
-      if(uInp) {
-        uInp.addEventListener('input', (e)=>{
-          const val = e.target.value.replace(/[^a-zA-Z0-9_]/g, '').substring(0, 30);
-          s.username = val;
-          uInp.value = val;
-          document.getElementById('errUsername').classList.remove('show');
-        });
-      }
-      const eInp = document.getElementById('suEmail');
-      if(eInp) {
-        eInp.addEventListener('input', (e)=>{
-          s.email = e.target.value.trim();
-          document.getElementById('errEmail').classList.remove('show');
-          document.getElementById('errEmailFinal').classList.remove('show');
-        });
-      }
-      const pInp = document.getElementById('suPassword');
-      if(pInp) {
-        pInp.addEventListener('input', (e)=>{
-          s.password = e.target.value;
-          document.getElementById('errPassword').classList.remove('show');
-        });
-      }
-      const cInp = document.getElementById('suConfirm');
-      if(cInp) {
-        cInp.addEventListener('input', (e)=>{
-          s.confirmPassword = e.target.value;
-          document.getElementById('errConfirm').classList.remove('show');
-        });
-      }
-    },
+    register() {
+      const username = document.getElementById('suUsername').value.trim();
+      const email = document.getElementById('suEmail').value.trim();
+      const password = document.getElementById('suPassword').value;
+      const confirmPassword = document.getElementById('suConfirm').value;
 
-    validateUsername() {
-      const s = this.signupState;
-      const usernameInp = document.getElementById('suUsername');
-      if(!s.username) {
-        this.showErr('errUsername', 'İstifadəçi adı daxil edin.');
-        return false;
-      }
-      if(!/^[a-zA-Z0-9_]+$/.test(s.username)) {
-        this.showErr('errUsername', 'Yalnız hərf, rəqəm və alt xətt (_) istifadə edə bilərsiniz.');
-        return false;
-      }
-      if(s.username.length < 3) {
-        this.showErr('errUsername', 'İstifadəçi adı ən azı 3 simvol olmalıdır.');
-        return false;
-      }
-      return true;
-    },
-
-    validatePassword() {
-      const s = this.signupState;
-      const pwInp = document.getElementById('suPassword');
-      if(!s.password) {
-        this.showErr('errPassword', 'Şifrə daxil edin.');
-        return false;
-      }
-      if(s.password.length < 6 || s.password.length > 16) {
-        this.showErr('errPassword', 'Şifrə 6–16 simvol olmalıdır.');
-        return false;
-      }
-      // Check: at least one letter, one number, one special char
-      const pw = s.password;
-      if(!/^(?=.*[A-Za-z])(?=.*\d)(?=.[!@#$%^&*.,?]).{6,16}$/.test(pw)) {
-        this.showErr('errPassword', 'Şifrə ən azı 1 hərf, 1 rəqəm və 1 xüsusi simvol (@#$%&*) içərsənmalıdır.');
-        return false;
-      }
-      return true;
-    },
-
-    validateConfirmPassword() {
-      const s = this.signupState;
-      const confirmInp = document.getElementById('suConfirm');
-      if(confirmInp && s.confirmPassword) {
-        if(s.confirmPassword !== s.password) {
-          this.showErr('errConfirm', 'Şifrələr uyğun gəlmir. Yenidən yoxlayın.');
-          return false;
-        }
-      }
-      return true;
-    },
-
-    showErr(id,msg) {
-      const el = document.getElementById(id);
-      if(!el) return;
-      el.textContent = msg;
-      el.classList.add('show');
-    },
-
-    /* ---------- Steps Navigation ---------- */
-    nextStep() {
-      if(!this.validateStep()) return;
-      const s = this.signupState;
-      if(s.step === 1) {
-        s.username = document.getElementById('suUsername').value;
-        this.validateUsername();
-      } else if(s.step === 2) {
-        s.email = document.getElementById('suEmail').value;
-      } else if(s.step === 3) {
-        s.password = document.getElementById('suPassword').value;
-        this.validatePassword();
-      }
-      s.step++;
-      this.renderSignupStep();
-    },
-
-    prevStep() {
-      if(this.signupState.step > 1) {
-        this.signupState.step--;
-        this.renderSignupStep();
-      }
-    },
-
-    validateStep() {
-      const s = this.signupState;
-      if(s.step === 1) {
-        return this.validateUsername();
-      }
-      if(s.step === 2) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if(!emailRegex.test(s.email)) {
-          this.showErr('errEmail', 'Zəhmət olmasa düzgün e-poçt ünvanı daxil edin.');
-          return false;
-        }
-        return true;
-      }
-      if(s.step === 3) {
-        return this.validatePassword();
-      }
-      if(s.step === 4) {
-        return this.validateConfirmPassword();
-      }
-      return true;
-    },
-
-    /* ---------- finishSignup: Register via New API ---------- */
-    finishSignup() {
-      if(!this.validateStep()) return;
-      const s = this.signupState;
-      const confirmInp = document.getElementById('suConfirm');
-      if(confirmInp && s.confirmPassword !== s.password) {
-        this.showErr('errConfirm', 'Şifrələr uyğun gəlmir.');
+      if(!username || !email || !password || !confirmPassword){
+        this.toast('Bütün xanaları doldurun.');
         return;
       }
 
-      s.sending = true;
-      this.renderSignupStep();
+      if(password !== confirmPassword){
+        this.toast('Şifrələr uyğun gəlmir.');
+        return;
+      }
 
-      // Register via the new /api/auth/register endpoint
+      if(!/^[a-zA-Z0-9_]{3,30}$/.test(username)){
+        this.toast('İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.');
+        return;
+      }
+
+      const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.[!@#$%^&*.,?]).{6,16}$/;
+      if(!passRegex.test(password)){
+        this.toast('Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.');
+        return;
+      }
+
       fetch('/api/auth/register', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: s.username,
-          email: s.email,
-          password: s.password
-        })
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username, email, password})
       })
       .then(res => res.json())
       .then(result => {
-        s.sending = false;
-        this.renderSignupStep();
-        if(result.success) {
-          // Registration successful - get session and login the user
-          this.loginAfterRegister(s.username, s.email);
+        if(result.success){
           this.toast('Qeydiyyat Supabase/API ilə tamamlandı. E-poçt doğrulaması tələb edilmir.');
-          this.show('home');
+          this.loginAfterRegister(username, email, password);
         } else {
-          this.showErr('errEmailFinal', result.error || 'Bilinmeyen xəta');
           this.toast('Qeydiyyat xətası: ' + (result.error || ''));
-          s.sending = false;
-          this.renderSignupStep();
         }
       })
       .catch(err => {
-        s.sending = false;
-        this.renderSignupStep();
-        this.toast('Qeydiyyat during server xətası: ' + err.message);
+        this.toast('Server xətası: ' + err.message);
       });
     },
 
-    /* ---------- LOGIN after registration ---------- */
-    loginAfterRegister(username, email) {
-      // Automatically login the newly registered user
+    loginAfterRegister(username, email, password) {
       fetch('/api/auth/session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ action: 'login', email, password: this.signupState.password })
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ action: 'login', email, password })
       })
       .then(res => res.json())
       .then(result => {
-        if(result.success && result.user) {
+        if(result.success && result.user){
           this.session = {
             username: result.user.username || result.user.email || username,
             email: result.user.email || email,
-            demo: false
+            loggedIn: true
           };
           this.updateNav();
           this.toast('Avtomatik daxil olundu.');
-        this.show('profile');
+          this.show('profile');
         } else {
-          this.toast('Qeydiyyat uğurlacompleted, lakin daxil olma imkan yoxdu.');
+          this.toast('Qeydiyyat tamamlandı, lakin daxil olma imkan yoxdu.');
         }
       })
       .catch(err => {
@@ -481,30 +496,28 @@
       });
     },
 
-    /* ---------- LOGIN (via API) ---------- */
+    /* ---------- LOGIN ---------- */
     login() {
       const email = document.getElementById('liEmail').value.trim();
       const password = document.getElementById('liPassword').value;
 
-      if(!email || !password) {
+      if(!email || !password){
         this.toast('İstifadəçi adı və ya şifrə daxil edin.');
         return;
       }
 
       fetch('/api/auth/session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({ action: 'login', email, password })
       })
       .then(res => res.json())
       .then(result => {
-        if(result.success && result.user) {
+        if(result.success && result.user){
           this.session = {
             username: result.user.username || result.user.email || 'user',
             email: result.user.email || '',
-            demo: false
+            loggedIn: true
           };
           this.updateNav();
           this.toast('Daxil olundu.');
@@ -521,32 +534,29 @@
 
     /* ---------- LOGOUT ---------- */
     logout() {
-      // Call server logout via session endpoint
       fetch('/api/auth/session', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({ action: 'logout' })
       })
       .then(()=>{})
       .catch(()=>{});
 
-      // Clear sessionStorage
-      sessionStorage.removeItem(STORAGE_DEMO_SESSION);
-      
-      // Clear the Supabase auth cookie
-      document.cookie = 'supabase_auth_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
+      document.cookie = 'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
+      document.cookie = 'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
 
       this.session = null;
       this.updateNav();
-      this.toast('Sistemdən çıxış etdiniz (demo rejim).');
+      this.toast('Sistemdən çıxış etdiniz.');
       this.show('home');
     },
 
     /* ---------- UTILS ---------- */
     escape(s){
-      return String(s).replace(/[&<>\"']/g, c=>({ '&':'&','<':'<','>':'>','"':'"','\'':'\'}[c]));
+      return String(s).replace(/[&<>\"']/g, c=>{
+        const map = { '&': '&', '<': '<', '>': '>', '"': '"', "'": "'" };
+        return map[c];
+      });
     },
 
     toast(msg){
@@ -558,7 +568,7 @@
 
     bindGlobal() {
       document.addEventListener('keydown', (e)=>{
-        if(e.key === 'Enter') {
+        if(e.key === 'Enter'){
           const active = document.activeElement;
           if(active && active.id === 'liPassword') this.login();
         }
