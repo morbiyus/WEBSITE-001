@@ -100,13 +100,14 @@ export default async function handler(req, res) {
 
     if (!signupResp.ok) {
       let errorMessage = 'Qeydiyyat xətası.';
-      if (signupData?.message) {
-        if (signupData.message.includes('already registered') || signupData.message.includes('duplicate')) {
+      const serverMsg = signupData?.message || signupData?.msg || '';
+      if (serverMsg) {
+        if (serverMsg.includes('already registered') || serverMsg.includes('duplicate')) {
           errorMessage = 'Bu e-poçt ünvanı allaqen istifadə ediliyor.';
-        } else if (signupData.message.includes('confirmation email') || signupData.message.includes('email confirm')) {
+        } else if (serverMsg.includes('confirmation email') || serverMsg.includes('email confirm')) {
           errorMessage = 'E-poçt təsdiqləməsi xətası. Zəhmət olmasa, Supabase Dashboard-da email təsdiqləməsini söndürün.';
         } else {
-          errorMessage = signupData.message;
+          errorMessage = serverMsg;
         }
       }
       return res.status(400).json({
