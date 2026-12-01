@@ -1,104 +1,77 @@
 /**
  * VAZEDGAME — Login
  *
- * Endpoint: POST /api/auth/login
+ * Endpoint: POST /api/auth/login   body: { email, password }
  *
- * Authentication via Supabase Auth using the password grant type.
- * Standard Vercel serverless function format (@vercel/node).
+ * Authenticates with Supabase Auth (password grant). Tokens are stored only in
+ * HttpOnly cookies; the JSON response contains the public user fields only.
  */
+
+import {
+  setBaseHeaders,
+  sendJson,
+  sendError,
+  sendFailure,
+  methodNotAllowed,
+  assertStateChangingRequest,
+  readJsonBody,
+  getClientIp,
+  MESSAGES,
+} from '../_lib/http.js';
+import { consume, assertNotLimited, hit, hashKey, LIMITS } from '../_lib/rate-limit.js';
+import { getConfig, passwordGrant } from '../_lib/supabase.js';
+import { sessionCookies } from '../_lib/cookies.js';
+import { toPublicUser, loadProfile } from '../_lib/session.js';
+
+const INVALID_CREDENTIALS = 'Yanlış e-poçt və ya şifrə.';
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  setBaseHeaders(res);
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Yalnız POST əməliyyatı icazə verilir.' });
-  }
-
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
-
-  if (!supabaseUrl || !supabaseAnonKey) {
-    return res.status(500).json({
-      success: false,
-      error: 'Server xətası: Supabase konfiqurasiyası yoxdur.'
-    });
-  }
+  if (req.method !== 'POST') return methodNotAllowed(res, ['POST']);
+  if (!getConfig()) return sendError(res, 500, 'SERVER_CONFIG', MESSAGES.SERVER_CONFIG);
 
   try {
-    // Read request body using Node.js streams (@vercel/node does not have req.json())
-    const body = await readRequestBody(req);
-    const { email, password } = JSON.parse(body);
+    assertStateChangingRequest(req);
+
+    const ip = getClientIp(req);
+    consume(`login-ip:${ip}`, LIMITS.LOGIN_PER_IP.limit, LIMITS.LOGIN_PER_IP.windowMs);
+
+    const body = await readJsonBody(req);
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
 
     if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        error: 'İstifadəçi adı və ya şifrə daxil edin.'
-      });
+      return sendError(res, 400, 'MISSING_FIELDS', 'E-poçt və şifrəni daxil edin.');
+    }
+    if (email.length > 254 || password.length > 256) {
+      return sendError(res, 401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS);
     }
 
-    const resp = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-      },
-      body: JSON.stringify({
-        email,
-        password,
-      }),
-    });
+    const emailKey = `login-email:${hashKey(email)}`;
+    assertNotLimited(emailKey, LIMITS.LOGIN_FAILURES_PER_EMAIL.limit);
 
-    const data = await resp.json();
+    const result = await passwordGrant(email, password);
 
-    if (!resp.ok) {
-      return res.status(401).json({
-        success: false,
-        error: 'Yanlış e-poçt və ya şifrə. Daxil olma imkan yoxdur.',
-      });
+    if (result.ok && result.data && result.data.access_token && result.data.user) {
+      res.setHeader('Set-Cookie', sessionCookies(result.data));
+      const profile = await loadProfile(result.data.access_token, result.data.user.id);
+      return sendJson(res, 200, { success: true, user: toPublicUser(result.data.user, profile) });
     }
 
-    if (data && data.access_token) {
-      const maxAge = Math.floor(data.expires_in);
-      res.setHeader('Set-Cookie', [
-        `supabase_access_token=${data.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
-        `supabase_refresh_token=${data.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
-      ]);
-      return res.status(200).json({
-        success: true,
-        user: data.user,
-        session: data.access_token,
-        requireEmailVerification: false,
-      });
-    } else {
-      return res.status(401).json({
-        success: false,
-        error: 'Yanlış e-poçt və ya şifrə. Daxil olma imkan yoxdur.',
-      });
+    if (result.status === 429) {
+      return sendError(res, 429, 'RATE_LIMITED', MESSAGES.RATE_LIMITED);
+    }
+    if (result.status >= 500) {
+      console.error('[login] auth provider error status:', result.status);
+      return sendError(res, 503, 'UPSTREAM_UNAVAILABLE', MESSAGES.UPSTREAM_UNAVAILABLE);
     }
 
+    // Wrong credentials (and any other 4xx): one generic answer, counted
+    // against the account to slow down password guessing.
+    hit(emailKey, LIMITS.LOGIN_FAILURES_PER_EMAIL.windowMs);
+    return sendError(res, 401, 'INVALID_CREDENTIALS', INVALID_CREDENTIALS);
   } catch (err) {
-    console.error('Login error:', err.name, err.message);
-    return res.status(401).json({
-      success: false,
-      error: 'Xəta baş verdi. Yanlış credentials.',
-    });
+    return sendFailure(res, err, 'login');
   }
-}
-
-/**
- * Read request body from Node.js IncomingMessage.
- * @vercel/node does not provide req.json() — use streams instead.
- */
-function readRequestBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
-    req.on('end', () => resolve(Buffer.concat(chunks).toString()));
-    req.on('error', (err) => reject(err));
-  });
 }

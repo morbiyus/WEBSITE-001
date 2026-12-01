@@ -6,57 +6,112 @@
 
     /* ---------- Init ---------- */
     init(){
+      // Session state is unknown until the server answers; the nav stays
+      // empty meanwhile so it does not flash "Daxil ol" for signed-in users.
+      this.session = { loggedIn: false, loading: true };
       this.bindNav();
       this.bindGlobal();
-      this.checkAuthState();
       this.renderGames();
-      this.updateNav();
       this.show('home');
+      this.restoreSession();
     },
 
     /* ---------- Authentication State ---------- */
-    checkAuthState(){
-      const accessToken = document.cookie.replace(/(^|; )supabase_access_token=([^;]*)/, (m, __, v) => v);
-      const refreshToken = document.cookie.replace(/(^|; )supabase_refresh_token=([^;]*)/, (m, __, v) => v);
-
-      if(accessToken && refreshToken){
-        this.session = { accessToken, refreshToken, loggedIn: true };
-        this.updateNav();
-      } else {
-        this.session = { loggedIn: false };
-        this.updateNav();
+    // Session tokens live in HttpOnly cookies that JavaScript cannot (and
+    // should not) read. The server reports who is signed in instead.
+    async restoreSession(){
+      let next = { loggedIn: false };
+      try {
+        const res = await fetch('/api/auth/session', {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { 'Accept': 'application/json' }
+        });
+        let data = null;
+        try { data = await res.json(); } catch(e) { data = null; }
+        if(res.ok && data && data.authenticated && data.user){
+          next = this.sessionFromUser(data.user);
+        } else if(res.status === 503){
+          this.toast('Sessiya yoxlanıla bilmədi. Zəhmət olmasa, səhifəni yeniləyin.');
+        }
+      } catch(e) {
+        // Network failure: treat as signed out for this page view only.
       }
+      this.session = next;
+      this.updateNav();
+      if(this.currentPage === 'profile'){
+        if(next.loggedIn) this.renderProfile();
+        else this.show('profile'); // redirects to login
+      }
+    },
+
+    sessionFromUser(user){
+      return {
+        loggedIn: true,
+        id: String(user.id || ''),
+        email: String(user.email || ''),
+        username: String(user.username || ''),
+        displayName: String(user.displayName || '')
+      };
+    },
+
+    displayNameOf(session){
+      return session.username || session.email || 'İstifadəçi';
     },
 
     /* ---------- Navigation ---------- */
     bindNav() {
-      document.getElementById('navActions').innerHTML = this.navHtml();
+      this.updateNav();
       document.getElementById('logo').addEventListener('click', (e)=>{
         e.preventDefault();
         this.show('home');
       });
     },
 
-    navHtml() {
-      if(this.session && this.session.loggedIn){
-        return `
-          <span class="nav-user">Salam, <b>${this.escape(this.session.username)}</b></span>
-          <button class="btn btn-yellow" onclick="app.show('profile')">Profil</button>
-          <button class="btn btn-yellow" onclick="app.logout()">Çıxış</button>
-        `;
-      }
-      return `
-        <button class="btn btn-outline" onclick="app.show('auth')">Daxil ol</button>
-        <button class="btn btn-yellow" onclick="app.show('auth', { mode: 'signup' })">Qeydiyyatdan Keç</button>
-      `;
+    makeButton(label, className, onClick){
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = className;
+      btn.textContent = label;
+      btn.addEventListener('click', onClick);
+      return btn;
     },
 
+    // Built with DOM APIs + textContent so user data can never become HTML.
     updateNav() {
-      document.getElementById('navActions').innerHTML = this.navHtml();
+      const nav = document.getElementById('navActions');
+      nav.replaceChildren();
+      const s = this.session;
+      if(s && s.loading) return;
+
+      if(s && s.loggedIn){
+        const greet = document.createElement('span');
+        greet.className = 'nav-user';
+        const name = document.createElement('b');
+        name.textContent = this.displayNameOf(s);
+        greet.append('Salam, ', name);
+        nav.append(
+          greet,
+          this.makeButton('Profil', 'btn btn-yellow', ()=>this.show('profile')),
+          this.makeButton('Çıxış', 'btn btn-yellow', ()=>this.logout())
+        );
+        return;
+      }
+      nav.append(
+        this.makeButton('Daxil ol', 'btn btn-outline', ()=>this.show('auth')),
+        this.makeButton('Qeydiyyatdan Keç', 'btn btn-yellow', ()=>this.show('auth', { mode: 'signup' }))
+      );
     },
 
     /* ---------- Page switching (mutual exclusivity) ---------- */
     show(page, data) {
+      // Signed-out users asking for the profile are sent to login. Decided
+      // here, before switching, so show() is never called from inside show().
+      if(page === 'profile' && !(this.session && (this.session.loggedIn || this.session.loading))){
+        this.toast('Profilə baxmaq üçün daxil olun.');
+        page = 'auth';
+        data = { mode: 'login' };
+      }
       const to = document.getElementById('page-'+page);
       if(!to) return;
 
@@ -470,12 +525,27 @@
 
     /* ---------- PROFILE ---------- */
     renderProfile() {
-      if(!this.session || !this.session.loggedIn) return;
-      document.getElementById('profileInfo').innerHTML = `
-        <div><b>İstifadəçi:</b> ${this.escape(this.session.username)}</div>
-        <div><b>E-poçt:</b> ${this.escape(this.session.email || '—')}</div>
-        <div><b>Skor:</b> ${this.snake.score || 0}</div>
-      `;
+      const info = document.getElementById('profileInfo');
+      info.replaceChildren();
+      const s = this.session;
+
+      if(s && s.loading){
+        info.textContent = 'Yüklənir...';
+        return; // restoreSession() re-renders when the answer arrives
+      }
+      if(!s || !s.loggedIn) return; // show() already redirects to login
+
+      const rows = [['İstifadəçi', s.username || '—']];
+      if(s.displayName) rows.push(['Ad', s.displayName]);
+      rows.push(['E-poçt', s.email || '—'], ['Skor', String(this.snake.score || 0)]);
+
+      rows.forEach(([label, value])=>{
+        const row = document.createElement('div');
+        const b = document.createElement('b');
+        b.textContent = label + ':';
+        row.append(b, ' ' + value);
+        info.appendChild(row);
+      });
     },
 
     /* ---------- AUTH ---------- */
@@ -603,26 +673,33 @@
         return;
       }
 
-      fetch('/api/auth/register', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({username, email, password})
-      })
-      .then(res => res.json())
-      .then(result => {
+      this.postJson('/api/auth/register', {username, email, password})
+      .then(({status, data}) => {
         this.registering = false;
         if(btn) btn.textContent = 'Qeydiyyatdan Keç';
-        if(result.success){
-          this.toast('Qeydiyyat Supabase/API ilə tamamlandı. E-poçt doğrulaması tələb edilmir.');
-          this.loginAfterRegister(email, password);
+        if(data && data.success){
+          if(data.authenticated && data.user){
+            this.session = this.sessionFromUser(data.user);
+            this.updateNav();
+            this.toast('Qeydiyyat uğurla tamamlandı.');
+            this.show('profile');
+          } else {
+            this.toast('Qeydiyyat uğurla tamamlandı.');
+            this.loginAfterRegister(email, password);
+          }
+          return;
+        }
+        const msg = (data && data.error) || 'Qeydiyyat tamamlanmadı.';
+        if(status === 409 && data && data.code === 'USERNAME_TAKEN'){
+          this.showFieldError('suUsername', msg);
         } else {
-          this.toast('Qeydiyyat xətası: ' + (result.error || ''));
+          this.toast('Qeydiyyat xətası: ' + msg);
         }
       })
-      .catch(err => {
+      .catch(() => {
         this.registering = false;
         if(btn) btn.textContent = 'Qeydiyyatdan Keç';
-        this.toast('Server xətası: ' + err.message);
+        this.toast('Serverlə əlaqə yaradılmadı. İnternet bağlantınızı yoxlayın.');
       });
     },
 
@@ -643,92 +720,93 @@
     },
 
     loginAfterRegister(email, password) {
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({email, password})
-      })
-      .then(res => res.json())
-      .then(result => {
-        if(result.success && result.user){
-          this.session = {
-            username: result.user.email || email,
-            email: result.user.email || email,
-            loggedIn: true
-          };
+      this.postJson('/api/auth/login', {email, password})
+      .then(({data}) => {
+        if(data && data.success && data.user){
+          this.session = this.sessionFromUser(data.user);
           this.updateNav();
           this.toast('Avtomatik daxil olundu.');
           this.show('profile');
         } else {
-          this.toast('Qeydiyyat tamamlandı, lakin daxil olma imkan yoxdu.');
+          this.toast('Qeydiyyat tamamlandı, lakin avtomatik daxil olmaq mümkün olmadı. Zəhmət olmasa, daxil olun.');
         }
       })
-      .catch(err => {
-        console.error('Login after register error:', err);
+      .catch(() => {
+        this.toast('Qeydiyyat tamamlandı. Zəhmət olmasa, daxil olun.');
       });
     },
 
     /* ---------- LOGIN ---------- */
     login() {
+      if(this.loggingIn) return;
       const email = document.getElementById('liEmail').value.trim();
       const password = document.getElementById('liPassword').value;
 
       if(!email || !password){
-        this.toast('İstifadəçi adı və ya şifrə daxil edin.');
+        this.toast('E-poçt və şifrəni daxil edin.');
         return;
       }
 
-      fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({email, password})
-      })
-      .then(res => res.json())
-      .then(result => {
-        if(result.success && result.user){
-          this.session = {
-            username: result.user.email || email,
-            email: result.user.email || '',
-            loggedIn: true
-          };
+      this.loggingIn = true;
+      this.postJson('/api/auth/login', {email, password})
+      .then(({data}) => {
+        if(data && data.success && data.user){
+          this.session = this.sessionFromUser(data.user);
           this.updateNav();
           this.toast('Daxil olundu.');
           this.show('profile');
         } else {
-          this.toast('Yanlış e-poçt və ya şifrə. Daxil olma imkan yoxdur.');
+          this.toast((data && data.error) || 'Daxil olmaq mümkün olmadı.');
         }
       })
-      .catch(err => {
-        console.error('Login error:', err);
-        this.toast('Xəta baş verdi: ' + err.message);
-      });
+      .catch(() => {
+        this.toast('Serverlə əlaqə yaradılmadı. İnternet bağlantınızı yoxlayın.');
+      })
+      .finally(() => { this.loggingIn = false; });
     },
 
     /* ---------- LOGOUT ---------- */
-    logout() {
-      fetch('/api/auth/session', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ action: 'logout' })
-      })
-      .then(()=>{})
-      .catch(()=>{});
+    // HttpOnly cookies can only be cleared by the server.
+    async logout() {
+      if(this.loggingOut) return;
+      this.loggingOut = true;
+      let ok = false;
+      try {
+        const result = await this.postJson('/api/auth/logout', {});
+        ok = result.ok;
+      } catch(e) {
+        ok = false;
+      }
+      this.loggingOut = false;
 
-      document.cookie = 'supabase_access_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
-      document.cookie = 'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict';
-
-      this.session = null;
+      if(!ok){
+        this.toast('Çıxış zamanı xəta baş verdi. Zəhmət olmasa, yenidən cəhd edin.');
+        return;
+      }
+      this.session = { loggedIn: false };
       this.updateNav();
       this.toast('Sistemdən çıxış etdiniz.');
       this.show('home');
     },
 
     /* ---------- UTILS ---------- */
-    escape(s){
-      return String(s).replace(/[&<>\"']/g, c=>{
-        const map = { '&': '&', '<': '<', '>': '>', '"': '"', "'": "'" };
-        return map[c];
+    async postJson(url, body){
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(body || {})
       });
+      let data = null;
+      try { data = await res.json(); } catch(e) { data = null; }
+      return { ok: res.ok, status: res.status, data };
+    },
+
+    // HTML-escapes text for the few remaining template strings. Prefer
+    // textContent for anything that comes from a user.
+    escape(s){
+      const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+      return String(s).replace(/[&<>"']/g, c => map[c]);
     },
 
     togglePasswordVisibility(inputId){
