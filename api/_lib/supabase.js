@@ -9,8 +9,30 @@
 const TIMEOUT_MS = 8000;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * SUPABASE_URL must be the base Project URL (https://<ref>.supabase.co).
+ * This code appends /auth/v1/... and /rest/v1/... itself, so a value that was
+ * entered with an API suffix (e.g. ".../rest/v1/") is reduced to the base URL.
+ * Plain http is accepted only for local loopback testing.
+ */
+export function normalizeSupabaseUrl(raw) {
+  let url = String(raw || '').trim().replace(/\/+$/, '');
+  url = url.replace(/\/(rest|auth)\/v1$/i, '').replace(/\/+$/, '');
+  if (!url) return '';
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return '';
+  }
+  const loopback = parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && loopback)) return '';
+  if (parsed.pathname !== '/' && parsed.pathname !== '') return '';
+  return parsed.origin;
+}
+
 export function getConfig() {
-  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const url = normalizeSupabaseUrl(process.env.SUPABASE_URL);
   const anonKey = (process.env.SUPABASE_ANON_KEY || '').trim();
   if (!url || !anonKey) return null;
   return { url, anonKey };

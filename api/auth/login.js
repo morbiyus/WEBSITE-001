@@ -19,7 +19,7 @@ import {
   MESSAGES,
 } from '../_lib/http.js';
 import { consume, assertNotLimited, hit, hashKey, LIMITS } from '../_lib/rate-limit.js';
-import { getConfig, passwordGrant } from '../_lib/supabase.js';
+import { getConfig, passwordGrant, errorCode } from '../_lib/supabase.js';
 import { sessionCookies } from '../_lib/cookies.js';
 import { toPublicUser, loadProfile } from '../_lib/session.js';
 
@@ -59,6 +59,12 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { success: true, user: toPublicUser(result.data.user, profile) });
     }
 
+    // Only reported by Supabase after the password was accepted, and only
+    // when the project requires email confirmation (production does not).
+    if (errorCode(result) === 'email_not_confirmed') {
+      return sendError(res, 403, 'EMAIL_NOT_CONFIRMED',
+        'E-poçt ünvanınız hələ təsdiqlənməyib. Zəhmət olmasa, e-poçtunuzu yoxlayın.');
+    }
     if (result.status === 429) {
       return sendError(res, 429, 'RATE_LIMITED', MESSAGES.RATE_LIMITED);
     }

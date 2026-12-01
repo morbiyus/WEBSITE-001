@@ -113,13 +113,13 @@ export default async function handler(req, res) {
       });
     }
 
-    // No session returned (would only happen if email confirmation were
-    // enabled). The client then signs in with the normal login request.
+    // No session returned: the Supabase project requires email confirmation
+    // (production has it disabled; a misconfigured project would land here).
     return sendJson(res, 201, {
       success: true,
       authenticated: false,
-      requireEmailVerification: false,
-      message: 'Qeydiyyat uğurla tamamlandı.',
+      requireEmailVerification: true,
+      message: 'Qeydiyyat tamamlandı. Daxil olmaq üçün e-poçtunuzu təsdiqləyin.',
     });
   } catch (err) {
     return sendFailure(res, err, 'register');

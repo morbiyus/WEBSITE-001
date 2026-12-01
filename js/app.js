@@ -683,6 +683,9 @@
             this.updateNav();
             this.toast('Qeydiyyat uğurla tamamlandı.');
             this.show('profile');
+          } else if(data.requireEmailVerification){
+            this.toast(data.message || 'Qeydiyyat tamamlandı. E-poçtunuzu təsdiqləyin.');
+            this.show('auth', { mode: 'login' });
           } else {
             this.toast('Qeydiyyat uğurla tamamlandı.');
             this.loginAfterRegister(email, password);
