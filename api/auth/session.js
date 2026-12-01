@@ -85,23 +85,24 @@ async function handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey) {
       },
     });
 
-    if (resp.ok) {
-      const data = await resp.json();
-      if (data && data.user) {
-        // Session valid - refresh cookies
-        const maxAge = 60 * 60 * 24 * 30;
-        res.setHeader('Set-Cookie', [
-          `supabase_access_token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
-          refreshMatch
-            ? `supabase_refresh_token=${refreshMatch[1]}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`
-            : 'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
-        ]);
-        return res.status(200).json({
-          success: true,
-          authenticated: true,
-          user: data.user,
-        });
-      }
+    const userData = await resp.json().catch(() => ({}));
+    console.log('Session user check status:', resp.status);
+    console.log('Session user check body:', JSON.stringify(userData));
+
+    if (resp.ok && userData && userData.user) {
+      // Session valid - refresh cookies
+      const maxAge = 60 * 60 * 24 * 30;
+      res.setHeader('Set-Cookie', [
+        `supabase_access_token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+        refreshMatch
+          ? `supabase_refresh_token=${refreshMatch[1]}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`
+          : 'supabase_refresh_token=; Path=/; HttpOnly; Expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Strict',
+      ]);
+      return res.status(200).json({
+        success: true,
+        authenticated: true,
+        user: userData.user,
+      });
     }
 
     // Token invalid or expired - try refresh
@@ -115,10 +116,14 @@ async function handleSessionCheck(req, res, supabaseUrl, supabaseAnonKey) {
         body: JSON.stringify({ refresh_token: refreshMatch[1] }),
       });
 
+      const refreshData = await refreshResp.json().catch(() => ({}));
+      console.log('Session refresh status:', refreshResp.status);
+      console.log('Session refresh body:', JSON.stringify(refreshData));
+
       if (refreshResp.ok) {
-        const tokens = await refreshResp.json();
+        const tokens = refreshData;
         if (tokens.session && tokens.session.access_token && tokens.session.refresh_token) {
-          const maxAge = Math.floor(tokens.session.expires_in / 1000);
+          const maxAge = Math.floor(tokens.session.expires_in);
           res.setHeader('Set-Cookie', [
             `supabase_access_token=${tokens.session.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
             `supabase_refresh_token=${tokens.session.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
