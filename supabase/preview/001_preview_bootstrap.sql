@@ -46,6 +46,12 @@ create policy "Users can read own profile" on public.profiles
 create policy "Users can update own profile" on public.profiles
   for update using (auth.uid() = id);
 
+-- Table privileges for the Data API. Newer Supabase projects do not grant
+-- API roles access to tables created in SQL. Signed-in users need SELECT and
+-- UPDATE (RLS above still limits them to their own row). anon gets nothing:
+-- the app never reads profiles without a signed-in user.
+grant select, update on public.profiles to authenticated;
+
 -- 4. Profile creation on signup (same logic as production)
 create or replace function public.handle_on_auth_user_created()
 returns trigger

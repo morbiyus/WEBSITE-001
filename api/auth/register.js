@@ -31,11 +31,32 @@ const MAX_PASSWORD_BYTES = 72; // Supabase/bcrypt limit
 
 const GENERIC_FAILURE = 'Qeydiyyat tamamlanmadı. Zəhmət olmasa, yenidən cəhd edin.';
 
+// The case-insensitive unique index on public.profiles(username_lower).
+const USERNAME_UNIQUE_INDEX = 'profiles_username_unique';
+
+/**
+ * True only for a PostgreSQL unique violation (23505) on the username index,
+ * raised by the on_auth_user_created trigger. Supabase Auth returns it as
+ *   HTTP 500 { code: "23505", message: "duplicate key value violates unique
+ *   constraint \"profiles_username_unique\"", detail: "Key (username_lower)=..." }
+ * Any other 23505 (or any other database error) is NOT a username conflict.
+ */
+export function isUsernameConflict(result) {
+  const d = result && result.data;
+  if (!d || typeof d !== 'object') return false;
+  if (String(d.code) !== '23505' && String(d.error_code) !== '23505') return false;
+  const message = String(d.message || d.msg || '');
+  return message.includes(`unique constraint "${USERNAME_UNIQUE_INDEX}"`);
+}
+
 /** Maps a failed Supabase signup to a safe, fixed response. */
 function signupFailure(res, result) {
   const code = errorCode(result);
   const text = errorText(result).toLowerCase();
 
+  if (isUsernameConflict(result)) {
+    return sendError(res, 409, 'USERNAME_TAKEN', 'Bu istifadəçi adı artıq tutulub. Başqa ad seçin.');
+  }
   if (result.status === 429 || code.startsWith('over_')) {
     return sendError(res, 429, 'RATE_LIMITED', MESSAGES.RATE_LIMITED);
   }
@@ -52,11 +73,9 @@ function signupFailure(res, result) {
   if (code === 'signup_disabled') {
     return sendError(res, 403, 'SIGNUP_DISABLED', 'Qeydiyyat müvəqqəti olaraq bağlıdır.');
   }
-  // The profile trigger fails when the username is already taken
-  // (case-insensitive unique index), and Supabase reports it this way.
-  if (text.includes('database error saving new user')) {
-    return sendError(res, 409, 'USERNAME_TAKEN', 'Bu istifadəçi adı artıq tutulub. Başqa ad seçin.');
-  }
+  // Other database errors (other constraints, trigger failures) are not
+  // reported as a username conflict; only the code is logged, never the
+  // message/detail (which can contain user input).
   console.error('[register] signup failed:', result.status, code || 'no_code');
   if (result.status >= 500) {
     return sendError(res, 503, 'UPSTREAM_UNAVAILABLE', MESSAGES.UPSTREAM_UNAVAILABLE);
