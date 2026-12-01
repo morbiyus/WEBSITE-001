@@ -205,7 +205,7 @@ async function handleAuthOperations(req, res, supabaseUrl, supabaseAnonKey) {
       }
 
       const tokens = await resp.json();
-      const maxAge = Math.floor(tokens.session.expires_in / 1000);
+      const maxAge = Math.floor(tokens.session.expires_in);
       res.setHeader('Set-Cookie', [
         `supabase_access_token=${tokens.session.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
         `supabase_refresh_token=${tokens.session.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,

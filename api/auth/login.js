@@ -63,7 +63,7 @@ export default async function handler(req, res) {
     }
 
     if (data && data.access_token) {
-      const maxAge = Math.floor(data.expires_in / 1000);
+      const maxAge = Math.floor(data.expires_in);
       res.setHeader('Set-Cookie', [
         `supabase_access_token=${data.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
         `supabase_refresh_token=${data.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
