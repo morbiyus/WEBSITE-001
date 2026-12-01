@@ -55,6 +55,9 @@ export default async function handler(req, res) {
 
     const data = await resp.json();
 
+    console.log('Supabase login status:', resp.status);
+    console.log('Supabase login body:', JSON.stringify(data));
+
     if (!resp.ok) {
       return res.status(401).json({
         success: false,
