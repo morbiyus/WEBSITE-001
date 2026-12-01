@@ -55,9 +55,6 @@ export default async function handler(req, res) {
 
     const data = await resp.json();
 
-    console.log('Supabase login status:', resp.status);
-    console.log('Supabase login body:', JSON.stringify(data));
-
     if (!resp.ok) {
       return res.status(401).json({
         success: false,
@@ -65,16 +62,16 @@ export default async function handler(req, res) {
       });
     }
 
-    if (data && data.session && data.session.access_token) {
-      const maxAge = Math.floor(data.session.expires_in / 1000);
+    if (data && data.access_token) {
+      const maxAge = Math.floor(data.expires_in / 1000);
       res.setHeader('Set-Cookie', [
-        `supabase_access_token=${data.session.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
-        `supabase_refresh_token=${data.session.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+        `supabase_access_token=${data.access_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
+        `supabase_refresh_token=${data.refresh_token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`,
       ]);
       return res.status(200).json({
         success: true,
         user: data.user,
-        session: data.session.access_token,
+        session: data.access_token,
         requireEmailVerification: false,
       });
     } else {
