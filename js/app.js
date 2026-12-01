@@ -84,8 +84,6 @@
         this.renderGames();
       } else if(page === 'profile') {
         this.renderProfile();
-      } else if(page === 'signup') {
-        this.showSignup();
       } else if(page === 'snake') {
         this.initSnakeGame();
       }
@@ -129,9 +127,11 @@
       nextDirection: {x: 1, y: 0},
       interval: null,
       isPaused: false,
+      isStarted: false,
       score: 0,
       highScore: parseInt(localStorage.getItem('snakeHighScore') || '0', 10),
       segments: [],
+      obstacles: [],
       particles: []
     },
 
@@ -159,7 +159,9 @@
       this.snake.direction = {x: 1, y: 0};
       this.snake.nextDirection = {x: 1, y: 0};
       this.snake.isPaused = false;
+      this.snake.isStarted = false;
       this.snake.score = 0;
+      this.snake.obstacles = this.generateObstacles();
 
       document.getElementById('snake-score').textContent = '0';
       document.getElementById('snake-highscore').textContent = this.snake.highScore;
@@ -167,11 +169,19 @@
       this.foodPos = this.spawnFood();
       this.drawSnake();
       this.drawFood();
+      this.drawObstacles();
+
+      // Set start button to "Başla" (not started state)
+      const startBtn = document.querySelector('.pause-btn');
+      if(startBtn){
+        startBtn.textContent = 'Başla';
+        startBtn.onclick = () => this.toggleStartPause();
+      }
 
       this.setupControls();
 
+      // Do NOT auto-start the interval — wait for user to click "Başla"
       clearInterval(this.snake.interval);
-      this.snake.interval = setInterval(() => this.gameLoop(), 150);
     },
 
     spawnFood(){
@@ -180,20 +190,48 @@
       let valid = false;
       while(!valid){
         newPos = Math.floor(Math.random() * (gridCount * gridCount));
-        valid = !this.snake.segments.includes(newPos);
+        valid = !this.snake.segments.includes(newPos)
+             && !this.snake.obstacles.includes(newPos)
+             && newPos !== this.foodPos;
       }
       return newPos;
+    },
+
+    generateObstacles(){
+      const gridCount = this.snake.gridSize;
+      const total = gridCount * gridCount;
+      const obstacleCount = Math.floor(total * 0.06); // ~6% of tiles = ~24 obstacles
+      const obstacles = [];
+      const occupied = new Set([...this.snake.segments, this.foodPos || -1]);
+      while(obstacles.length < obstacleCount){
+        const pos = Math.floor(Math.random() * total);
+        if(!occupied.has(pos) && !obstacles.includes(pos)){
+          obstacles.push(pos);
+          occupied.add(pos);
+        }
+      }
+      return obstacles;
+    },
+
+    drawObstacles(){
+      const tiles = document.querySelectorAll('.snake-tile');
+      tiles.forEach(tile => tile.classList.remove('obstacle'));
+      this.snake.obstacles.forEach(idx=>{
+        const tile = document.querySelector(`[data-index="${idx}"]`);
+        if(tile) tile.classList.add('obstacle');
+      });
     },
 
     drawSnake(){
       const tiles = document.querySelectorAll('.snake-tile');
       tiles.forEach((tile) => {
         const idx = parseInt(tile.dataset.index);
-        tile.classList.remove('snake-body', 'snake-head');
+        tile.classList.remove('snake-body', 'snake-head', 'obstacle');
         if(this.snake.segments.includes(idx)){
           tile.classList.add(this.snake.segments[0] === idx ? 'snake-head' : 'snake-body');
         }
       });
+      this.drawObstacles();
     },
 
     drawFood(){
@@ -205,6 +243,9 @@
 
     setupControls(){
       const keyHandler = (e) => {
+        if(e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight'){
+          e.preventDefault();
+        }
         if(e.key === 'ArrowUp' && this.snake.direction.y !== 1){
           this.snake.nextDirection = {x: 0, y: -1};
         } else if(e.key === 'ArrowDown' && this.snake.direction.y !== -1){
@@ -214,7 +255,7 @@
         } else if(e.key === 'ArrowRight' && this.snake.direction.x !== -1){
           this.snake.nextDirection = {x: 1, y: 0};
         } else if(e.key === 'p' || e.key === 'P'){
-          this.togglePause();
+          this.toggleStartPause();
         } else if(e.key === 'r' || e.key === 'R'){
           this.restartGame();
         }
@@ -226,12 +267,11 @@
       let touchStartX = 0;
       let touchStartY = 0;
 
-      gameArea.addEventListener('touchstart', (e) => {
+      const touchStart = (e) => {
         touchStartX = e.changedTouches[0].clientX;
         touchStartY = e.changedTouches[0].clientY;
-      }, {passive: false});
-
-      gameArea.addEventListener('touchend', (e) => {
+      };
+      const touchEnd = (e) => {
         const diffX = e.changedTouches[0].clientX - touchStartX;
         const diffY = e.changedTouches[0].clientY - touchStartY;
 
@@ -248,7 +288,12 @@
             this.snake.nextDirection = {x: 0, y: 1};
           }
         }
-      }, {passive: false});
+      };
+
+      gameArea.addEventListener('touchstart', touchStart, {passive: false});
+      gameArea.addEventListener('touchend', touchEnd, {passive: false});
+      this.snake._touchStart = touchStart;
+      this.snake._touchEnd = touchEnd;
     },
 
     cleanupControls(){
@@ -256,10 +301,21 @@
         document.removeEventListener('keydown', this.snake._keyHandler);
         this.snake._keyHandler = null;
       }
+      const gameArea = document.getElementById('snake-game-area');
+      if(gameArea){
+        if(this.snake._touchStart){
+          gameArea.removeEventListener('touchstart', this.snake._touchStart);
+          this.snake._touchStart = null;
+        }
+        if(this.snake._touchEnd){
+          gameArea.removeEventListener('touchend', this.snake._touchEnd);
+          this.snake._touchEnd = null;
+        }
+      }
     },
 
     gameLoop(){
-      if(this.snake.isPaused) return;
+      if(!this.snake.isStarted || this.snake.isPaused) return;
 
       this.snake.direction = {...this.snake.nextDirection};
 
@@ -291,6 +347,12 @@
         return;
       }
 
+      // Obstacle collision
+      if(this.snake.obstacles.includes(newHead)){
+        this.gameOver();
+        return;
+      }
+
       this.snake.segments.unshift(newHead);
 
       if(newHead === this.foodPos){
@@ -310,7 +372,18 @@
       this.drawSnake();
     },
 
-    togglePause(){
+    toggleStartPause(){
+      if(!this.snake.isStarted){
+        // Start the game
+        this.snake.isStarted = true;
+        this.snake.isPaused = false;
+        clearInterval(this.snake.interval);
+        this.snake.interval = setInterval(() => this.gameLoop(), 150);
+        const btn = document.querySelector('.pause-btn');
+        if(btn) btn.textContent = 'Dur';
+        this.toast('Oyun başlandı.');
+        return;
+      }
       this.snake.isPaused = !this.snake.isPaused;
       const btn = document.querySelector('.pause-btn');
       if(btn){
@@ -329,17 +402,31 @@
       this.snake.direction = {x: 1, y: 0};
       this.snake.nextDirection = {x: 1, y: 0};
       this.snake.isPaused = false;
+      this.snake.isStarted = false;
       this.snake.score = 0;
+      this.snake.obstacles = this.generateObstacles();
       document.getElementById('snake-score').textContent = '0';
       this.foodPos = this.spawnFood();
       this.drawFood();
       this.drawSnake();
       clearInterval(this.snake.interval);
-      this.snake.interval = setInterval(() => this.gameLoop(), 150);
+
+      const startBtn = document.querySelector('.pause-btn');
+      if(startBtn){
+        startBtn.textContent = 'Başla';
+        startBtn.onclick = () => this.toggleStartPause();
+      }
     },
 
     gameOver(){
       clearInterval(this.snake.interval);
+      this.snake.isStarted = false;
+      this.snake.isPaused = false;
+      const startBtn = document.querySelector('.pause-btn');
+      if(startBtn){
+        startBtn.textContent = 'Başla';
+        startBtn.onclick = () => this.toggleStartPause();
+      }
       const overlay = document.createElement('div');
       overlay.className = 'game-over';
       overlay.innerHTML = `
@@ -421,33 +508,59 @@
         <div class="step-actions">
           <button class="btn btn-outline" onclick="app.register()">Qeydiyyatdan Keç</button>
         </div>
+        <div style="text-align:center;margin-top:12px;font-size:0.9rem;color:var(--gray);">
+          Artıq hesabınız var? <a href="#" onclick="app.show('auth', { mode: 'login' })" style="color:var(--yellow);">Daxil olun</a>
+        </div>
       `;
     },
 
     register() {
+      // Prevent duplicate submissions
+      if(this.registering) return;
+      this.registering = true;
+
+      const btn = document.querySelector('#authCard .btn-outline');
+      if(btn) btn.textContent = 'Göndərilir...';
+
       const username = document.getElementById('suUsername').value.trim();
       const email = document.getElementById('suEmail').value.trim();
       const password = document.getElementById('suPassword').value;
       const confirmPassword = document.getElementById('suConfirm').value;
 
+      // Clear previous field errors
+      ['suUsername','suEmail','suPassword','suConfirm'].forEach(id=>{
+        const el = document.getElementById(id);
+        const err = document.getElementById(id.replace('su','err'));
+        if(el) el.classList.remove('error');
+        if(err) err.classList.remove('show');
+      });
+
       if(!username || !email || !password || !confirmPassword){
         this.toast('Bütün xanaları doldurun.');
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
       }
 
       if(password !== confirmPassword){
-        this.toast('Şifrələr uyğun gəlmir.');
+        this.showFieldError('suConfirm', 'Şifrələr uyğun gəlmir.');
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
       }
 
       if(!/^[a-zA-Z0-9_]{3,30}$/.test(username)){
-        this.toast('İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.');
+        this.showFieldError('suUsername', 'İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.');
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
       }
 
-      const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.[!@#$%^&*.,?]).{6,16}$/;
+      const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*.,?]).{6,16}$/;
       if(!passRegex.test(password)){
-        this.toast('Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.');
+        this.showFieldError('suPassword', 'Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.');
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
       }
 
@@ -458,29 +571,49 @@
       })
       .then(res => res.json())
       .then(result => {
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         if(result.success){
           this.toast('Qeydiyyat Supabase/API ilə tamamlandı. E-poçt doğrulaması tələb edilmir.');
-          this.loginAfterRegister(username, email, password);
+          this.loginAfterRegister(email, password);
         } else {
           this.toast('Qeydiyyat xətası: ' + (result.error || ''));
         }
       })
       .catch(err => {
+        this.registering = false;
+        if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         this.toast('Server xətası: ' + err.message);
       });
     },
 
-    loginAfterRegister(username, email, password) {
-      fetch('/api/auth/session', {
+    showFieldError(fieldId, msg){
+      const err = document.getElementById('err' + fieldId.charAt(0).toUpperCase() + fieldId.slice(1));
+      const inp = document.getElementById(fieldId);
+      if(err){ err.textContent = msg; err.classList.add('show'); }
+      if(inp) inp.classList.add('error');
+      // Clear error on input
+      if(inp){
+        const clear = ()=>{
+          inp.classList.remove('error');
+          if(err) err.classList.remove('show');
+          inp.removeEventListener('input', clear);
+        };
+        inp.addEventListener('input', clear);
+      }
+    },
+
+    loginAfterRegister(email, password) {
+      fetch('/api/auth/login', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ action: 'login', email, password })
+        body: JSON.stringify({email, password})
       })
       .then(res => res.json())
       .then(result => {
         if(result.success && result.user){
           this.session = {
-            username: result.user.username || result.user.email || username,
+            username: result.user.email || email,
             email: result.user.email || email,
             loggedIn: true
           };
@@ -506,16 +639,16 @@
         return;
       }
 
-      fetch('/api/auth/session', {
+      fetch('/api/auth/login', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ action: 'login', email, password })
+        body: JSON.stringify({email, password})
       })
       .then(res => res.json())
       .then(result => {
         if(result.success && result.user){
           this.session = {
-            username: result.user.username || result.user.email || 'user',
+            username: result.user.email || email,
             email: result.user.email || '',
             loggedIn: true
           };
