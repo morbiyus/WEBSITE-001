@@ -126,11 +126,18 @@
         <div class="container">
           <h2 class="section-title">Snake Oyunu</h2>
           <div class="game-controls">
-            <button class="btn btn-small pause-btn" onclick="app.togglePause()">Başla</button>
+            <button class="btn btn-small pause-btn" onclick="app.toggleStartPause()">Başla</button>
             <button class="btn btn-small" onclick="app.restartGame()">Yenilə</button>
+            <div class="snake-color-picker">
+              <span style="font-size:0.8rem;color:var(--gray);margin-right:6px;">Rəng:</span>
+              <button class="color-btn active" data-color="yellow" onclick="app.setSnakeColor('yellow', this)" style="background:var(--yellow);"></button>
+              <button class="color-btn" data-color="blue" onclick="app.setSnakeColor('blue', this)" style="background:#3b82f6;"></button>
+              <button class="color-btn" data-color="red" onclick="app.setSnakeColor('red', this)" style="background:#ef4444;"></button>
+              <button class="color-btn" data-color="green" onclick="app.setSnakeColor('green', this)" style="background:#22c55e;"></button>
+            </div>
             <div class="score-display">
-              <span>Skor: <span id="snake-score">0</span></span>
-              <span>Yuqsek skor: <span id="snake-highscore">0</span></span>
+              <span>XAL: <span id="snake-score">0</span></span>
+              <span>REKORD: <span id="snake-highscore">0</span></span>
             </div>
           </div>
           <div id="snake-game-area"></div>

@@ -48,12 +48,11 @@ export default async function handler(req, res) {
       });
     }
 
-    // Validate password: 6-16 chars, letter+number+special char
-    const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{6,16}$/;
-    if (!passRegex.test(password)) {
+    // Validate password: minimum 6 characters
+    if (!password || password.length < 6) {
       return res.status(400).json({
         success: false,
-        error: 'Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.'
+        error: 'Şifrə minimum 6 simvoldan ibarət olmalıdır.'
       });
     }
 

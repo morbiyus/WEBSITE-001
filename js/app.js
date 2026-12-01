@@ -60,6 +60,11 @@
       const to = document.getElementById('page-'+page);
       if(!to) return;
 
+      // Cleanup snake game when leaving the snake page
+      if(this.currentPage === 'snake' && page !== 'snake'){
+        this.cleanupSnakeGame();
+      }
+
       document.querySelectorAll('.page').forEach(el=>{
         el.classList.remove('page-current','page-enter');
         el.classList.add('page-hidden');
@@ -75,6 +80,15 @@
       this.currentPage = page;
       this.onPageShow(page, data || {});
       window.scrollTo(0,0);
+    },
+
+    cleanupSnakeGame(){
+      clearInterval(this.snake.interval);
+      this.snake.interval = null;
+      this.snake.isStarted = false;
+      this.snake.isPaused = false;
+      const overlay = document.querySelector('.game-over');
+      if(overlay) overlay.remove();
     },
 
     onPageShow(page, data) {
@@ -132,7 +146,8 @@
       highScore: parseInt(localStorage.getItem('snakeHighScore') || '0', 10),
       segments: [],
       obstacles: [],
-      particles: []
+      particles: [],
+      color: 'yellow'
     },
 
     initSnakeGame(){
@@ -222,13 +237,26 @@
       });
     },
 
+    setSnakeColor(color, btn){
+      this.snake.color = color;
+      this.drawSnake();
+      // Update active state on color buttons
+      document.querySelectorAll('.color-btn').forEach(b=>{
+        b.classList.remove('active');
+      });
+      if(btn) btn.classList.add('active');
+    },
+
     drawSnake(){
       const tiles = document.querySelectorAll('.snake-tile');
       tiles.forEach((tile) => {
         const idx = parseInt(tile.dataset.index);
-        tile.classList.remove('snake-body', 'snake-head', 'obstacle');
+        tile.classList.remove('snake-body', 'snake-head', 'obstacle',
+          'snake-color-blue', 'snake-color-red', 'snake-color-green', 'snake-color-yellow');
         if(this.snake.segments.includes(idx)){
-          tile.classList.add(this.snake.segments[0] === idx ? 'snake-head' : 'snake-body');
+          const isHead = this.snake.segments[0] === idx;
+          tile.classList.add(isHead ? 'snake-head' : 'snake-body');
+          tile.classList.add('snake-color-' + this.snake.color);
         }
       });
       this.drawObstacles();
@@ -470,6 +498,10 @@
             <label>Şifrə</label>
             <input type="password" id="liPassword" placeholder="Şifrə">
           </div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:0.85rem;">
+            <input type="checkbox" id="liShowPassword" onclick="app.togglePasswordVisibility('liPassword')" style="width:16px;height:16px;margin:0;">
+            <label for="liShowPassword" style="color:var(--gray);margin:0;cursor:pointer;">Şifrəni göstər</label>
+          </div>
           <div style="text-align:right;margin:8px 0 6px;">
             <a href="#" onclick="app.show('auth', { mode: 'signup' })" style="color:var(--yellow);font-size:0.9rem;">Hesabınız yoxdursa? Qeydiyyatdan Keç</a>
           </div>
@@ -496,14 +528,22 @@
           <div class="err-msg" id="errEmail"></div>
         </div>
         <div class="form-group">
-          <label>Şifrə</label>
+          <label>Şifrə yarat</label>
           <input type="password" id="suPassword" placeholder="Şifrə">
           <div class="err-msg" id="errPassword"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:0.85rem;">
+          <input type="checkbox" id="suShowPassword" onclick="app.togglePasswordVisibility('suPassword')" style="width:16px;height:16px;margin:0;">
+          <label for="suShowPassword" style="color:var(--gray);margin:0;cursor:pointer;">Şifrəni göstər</label>
         </div>
         <div class="form-group">
           <label>Şifrəni təkrarla</label>
           <input type="password" id="suConfirm" placeholder="Şifrəni yenidən daxil edin">
           <div class="err-msg" id="errConfirm"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:0.85rem;">
+          <input type="checkbox" id="suShowConfirm" onclick="app.togglePasswordVisibility('suConfirm')" style="width:16px;height:16px;margin:0;">
+          <label for="suShowConfirm" style="color:var(--gray);margin:0;cursor:pointer;">Şifrəni göstər</label>
         </div>
         <div class="step-actions">
           <button class="btn btn-outline" onclick="app.register()">Qeydiyyatdan Keç</button>
@@ -543,7 +583,7 @@
       }
 
       if(password !== confirmPassword){
-        this.showFieldError('suConfirm', 'Şifrələr uyğun gəlmir.');
+        this.showFieldError('suConfirm', 'Şifrələr eyni deyil.');
         this.registering = false;
         if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
@@ -556,9 +596,8 @@
         return;
       }
 
-      const passRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[!@#$%^&*.,?]).{6,16}$/;
-      if(!passRegex.test(password)){
-        this.showFieldError('suPassword', 'Şifrə 6-16 simvol, hərf+rəqəm+xüsusi simvol ehtiva etməlidir.');
+      if(password.length < 6){
+        this.showFieldError('suPassword', 'Şifrə minimum 6 simvoldan ibarət olmalıdır.');
         this.registering = false;
         if(btn) btn.textContent = 'Qeydiyyatdan Keç';
         return;
@@ -690,6 +729,16 @@
         const map = { '&': '&', '<': '<', '>': '>', '"': '"', "'": "'" };
         return map[c];
       });
+    },
+
+    togglePasswordVisibility(inputId){
+      const input = document.getElementById(inputId);
+      if(!input) return;
+      if(input.type === 'password'){
+        input.type = 'text';
+      } else {
+        input.type = 'password';
+      }
     },
 
     toast(msg){
