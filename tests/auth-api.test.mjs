@@ -53,6 +53,8 @@ test('register: sends username as top-level metadata and signs the user in', asy
     email: 'user@example.com',
     username: 'player_one',
     displayName: '',
+    createdAt: null,
+    isAdmin: false,
   });
   assert.ok(bodyHasNoTokens(res), 'tokens must never be in the JSON body');
 
@@ -209,7 +211,7 @@ test('login: success sets cookies and returns only public fields', async () => {
   });
   const res = await run(login, { body: { email: 'User@Example.com', password: 'secret123' } });
   assert.equal(res.statusCode, 200);
-  assert.deepEqual(Object.keys(res.body.user).sort(), ['displayName', 'email', 'id', 'username']);
+  assert.deepEqual(Object.keys(res.body.user).sort(), ['createdAt', 'displayName', 'email', 'id', 'isAdmin', 'username']);
   assert.equal(res.body.user.username, 'player_one');
   assert.ok(bodyHasNoTokens(res));
   assert.equal(fetchMock.calls[0].url.searchParams.get('grant_type'), 'password');

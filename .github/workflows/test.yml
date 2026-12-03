@@ -22,7 +22,7 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in api/_lib/*.js api/auth/*.js js/app.js games/*.js; do
+          for f in api/_lib/*.js api/auth/*.js api/*.js $(find js -name "*.js") scripts/*.mjs; do
             node --check "$f"
           done
 

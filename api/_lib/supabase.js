@@ -122,3 +122,22 @@ export async function getOwnProfile(accessToken, userId) {
   if (!result.ok || !Array.isArray(result.data) || result.data.length === 0) return null;
   return result.data[0];
 }
+
+/** Calls a Postgres function through PostgREST (POST /rest/v1/rpc/<name>). */
+export function rpc(name, args, accessToken) {
+  if (!/^[a-z_]+$/.test(name)) throw new Error('Invalid function name');
+  return call(`/rest/v1/rpc/${name}`, { method: 'POST', token: accessToken, body: args || {} });
+}
+
+/** Reads rows through PostgREST. `pathAndQuery` is relative to /rest/v1/. */
+export function select(pathAndQuery, accessToken) {
+  return call(`/rest/v1/${pathAndQuery}`, { token: accessToken });
+}
+
+/** True when the signed-in user is listed in public.admins. */
+export async function isAdmin(accessToken) {
+  const result = await rpc('is_admin', {}, accessToken);
+  return result.ok && result.data === true;
+}
+
+export { UUID_PATTERN };

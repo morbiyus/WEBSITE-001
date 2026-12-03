@@ -2,163 +2,29 @@
 <html lang="az">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VAZEDGAME | Oyna, Qazan, Ləzzətlə</title>
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <script src="js/app.js" defer></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VAZEDGAME | Oyna, kəşf et, sifariş et</title>
+  <meta name="description" content="VAZEDGAME: pulsuz brauzer oyunları və rəqəmsal oyunlar mağazası. Bacarığını göstər. Qazan!">
+  <meta name="theme-color" content="#000000">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:title" content="VAZEDGAME">
+  <meta property="og:description" content="Pulsuz brauzer oyunları və rəqəmsal oyunlar mağazası. Bacarığını göstər. Qazan!">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preload" href="/fonts/archivo-latin-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/archivo-latin-ext-standard-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/style.css">
+  <script type="module" src="/js/main.js"></script>
   <!-- Vercel Web Analytics (enabled in the vazedgame project; no cookies) -->
   <script src="/_vercel/insights/script.js" defer></script>
 </head>
 <body>
-
-  <!-- ========== MOBILE MENU BUTTON ========== -->
-  <button class="mobile-menu-btn" onclick="app.show('home')" aria-label="Ana səhifəyə qayt">
-    ← Geri
-  </button>
-
-  <!-- ========== HEADER ========== -->
-  <header class="header" id="mainHeader">
-    <div class="container nav">
-      <a href="#" class="logo" id="logo" aria-label="VAZEDGAME baş səhifə">
-        <svg viewBox="0 0 120 120" aria-label="VAZEDGAME qartal logosu">
-          <!-- Eagle body -->
-          <path d="M60 14 C38 14 22 28 16 42 C12 56 18 72 28 86 C22 94 30 102 40 106 C50 110 60 110 60 106 C70 110 80 110 90 106 C100 102 108 94 102 86 C112 72 118 56 114 42 C108 28 92 14 60 14 Z" fill="#111111"/>
-          <!-- Eagle wings (gold) -->
-          <path d="M40 42 C32 46 26 54 26 64 C26 74 38 84 52 90 C48 86 42 80 40 74 C38 68 42 60 44 54 C46 50 48 46 48 42 C48 38 46 34 44 32 C42 30 40 32 38 36 C36 40 36 44 38 48 C40 52 46 56 52 60 C58 64 66 66 72 68 C62 62 54 56 50 50 C48 46 48 44 48 42 C48 38 46 34 44 32 C42 30 40 32 38 36 C36 40 36 44 38 48 C40 52 46 56 52 60 C60 64 68 66 74 68 C72 62 80 62 76 54 C82 56 84 48 80 44 C78 40 82 36 80 32 C80 28 78 26 74 32 C74 36 72 40 70 44 C66 50 58 54 52 52 C50 50 48 48 44 46" fill="#FFD200"/>
-          <!-- Eagle wings (gold) -->
-          <path d="M50 58 C44 62 38 68 34 74 C30 80 28 88 28 94 C28 100 32 104 38 104" fill="#FFD200"/>
-          <!-- Eagle head -->
-          <path d="M60 30 C56 24 50 22 44 26 C40 30 38 38 42 44 C46 48 52 48 56 44 C58 42 60 36 60 32 C60 30 58 28 56 30 Z" fill="#111111"/>
-          <!-- Eye -->
-          <circle cx="48" cy="34" r="3" fill="#FFFFFF"/>
-        </svg>
-        <span>VAZEDGAME</span>
-      </a>
-      <div class="nav-actions" id="navActions">
-        <!-- Sign up / Login injected by JS -->
-      </div>
-    </div>
-  </header>
-
-  <!-- ========== 3D TRANSITION WRAPPER ========== -->
-  <div class="stage" id="stage">
-    <div class="page page-current" id="page-home">
-      <!-- ========== HERO ========== -->
-      <section class="hero">
-        <div class="hero-content">
-          <h1>VAZEDGAME — <em>Oyuna qoşul.</em> <em>Bacarığını göstər.</em> <em>Qazan!</em></h1>
-          <p>Burada hər oyun yeni birfürsətdir. Strategiyanı qur, bacarığını nümayiş etdir və qəb̧eya doğru irəlilə. VAZEDGAME dünyasına xoş gəldiniz!</p>
-          <div class="hero-actions">
-            <button class="btn btn-yellow" onclick="app.show('auth')">Daxil ol</button>
-            <button class="btn btn-outline" onclick="app.show('games')">Oyunlara bax</button>
-          </div>
-        </div>
-        <div class="hero-eagle">
-          <div class="eagle-wrap">
-            <svg viewBox="0 0 200 200" class="eagle-svg" aria-label="Qartal simvolu">
-              <!-- Eagle body -->
-              <path d="M100 24 C70 24 46 46 38 70 C36 84 44 100 58 110 C50 116 62 120 70 122 C82 126 100 126 100 122 C110 126 128 126 140 122 C148 120 160 116 152 110 C156 100 164 84 162 70 C154 46 130 24 100 24 Z" fill="#111111"/>
-              <!-- Wings -->
-              <path d="M70 70 C62 74 56 82 56 94 C56 104 70 114 94 120 C90 116 84 110 82 104 C80 98 84 90 86 84 C88 80 90 76 90 72 C90 68 88 64 86 62 C84 60 82 62 80 66 C78 70 78 74 80 78 C82 82 88 86 94 90 C100 94 108 96 114 98 C104 92 96 86 92 80 C90 76 90 74 90 72" fill="#FFD200"/>
-              <!-- Head -->
-              <path d="M100 50 C96 44 90 42 84 46 C80 50 78 58 82 64 C86 68 92 68 96 64 C98 62 100 56 100 54 C100 52 98 48 96 50 Z" fill="#111111"/>
-              <circle cx="88" cy="56" r="5" fill="#FFFFFF"/>
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      <!-- ========== GAMES (preview on home) ========== -->
-      <section class="games-section" id="homeGames">
-        <div class="container">
-          <h2 class="section-title">Mövcud Oyunlar</h2>
-          <p class="section-sub">Daxil olduğu oyunları oynay bilərsiniz.</p>
-          <div class="games-grid" id="gamesGrid">
-            <!-- games injected by JS -->
-          </div>
-          <div class="games-note">
-            Oyunların sayı artırılacaq və yeni oyunlar əlavə ediləcək. Sayt tam fəaliyyətə keçirildikdən sonra müxtəlif oyunlar mövcud olacaq.
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ========== AUTH PAGE (signup/login) ========== -->
-    <div class="page" id="page-auth">
-      <section class="auth-section">
-        <div class="auth-card" id="authCard">
-          <!-- dynamic auth form injected by JS -->
-        </div>
-      </section>
-    </div>
-
-    <!-- ========== GAMES PAGE ========== -->
-    <div class="page" id="page-games">
-      <section class="games-section">
-        <div class="container">
-          <h2 class="section-title">Bütün Oyunlar</h2>
-          <div class="games-grid" id="gamesGridPage">
-            <!-- games injected by JS -->
-          </div>
-          <div class="back-link" onclick="app.show('home')">← Əsas səhifəyə qayıt</div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ========== USER PROFILE / DASHBOARD ========== -->
-    <div class="page" id="page-profile">
-      <section class="profile-section">
-        <div class="container">
-          <div class="profile-card">
-            <h2 class="section-title">Profiliniz</h2>
-            <div class="profile-info" id="profileInfo"></div>
-            <div class="profile-actions" style="display:flex;gap:12px;justify-content:center;margin-top:10px;">
-              <button class="btn btn-outline" onclick="app.show('home')">Əsas səhifəyə qayıt</button>
-              <button class="btn btn-yellow" onclick="app.logout()">Çıxış</button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- ========== SNAKE GAME PAGE ========== -->
-    <div class="page" id="page-snake">
-      <section class="game-section">
-        <div class="container">
-          <h2 class="section-title">Snake Oyunu</h2>
-          <div class="game-controls">
-            <button class="btn btn-small pause-btn" onclick="app.toggleStartPause()">Başla</button>
-            <button class="btn btn-small" onclick="app.restartGame()">Yenilə</button>
-            <div class="snake-color-picker">
-              <span style="font-size:0.8rem;color:var(--gray);margin-right:6px;">Rəng:</span>
-              <button class="color-btn active" data-color="yellow" onclick="app.setSnakeColor('yellow', this)" style="background:var(--yellow);"></button>
-              <button class="color-btn" data-color="blue" onclick="app.setSnakeColor('blue', this)" style="background:#3b82f6;"></button>
-              <button class="color-btn" data-color="red" onclick="app.setSnakeColor('red', this)" style="background:#ef4444;"></button>
-              <button class="color-btn" data-color="green" onclick="app.setSnakeColor('green', this)" style="background:#22c55e;"></button>
-            </div>
-            <div class="score-display">
-              <span>XAL: <span id="snake-score">0</span></span>
-              <span>REKORD: <span id="snake-highscore">0</span></span>
-            </div>
-          </div>
-          <div id="snake-game-area"></div>
-        </div>
-        <p class="game-instructions">
-          <kbd>Arrow Up</kbd> -Yuxarı<br>
-          <kbd>Arrow Down</kbd> -Axmaq<br>
-          <kbd>Arrow Left</kbd> -Sol<br>
-          <kbd>Arrow Right</kbd> -Sağa<br>
-          <kbd>P</kbd> -Dur/Pause<br>
-          <kbd>R</kbd> -Yenilə
-        </p>
-      </section>
-    </div>
-  </div>
-</div>
-
-<!-- Toast notification -->
-<div class="toast" id="toast"></div>
-
+  <a class="skip-link" href="#app">Əsas məzmuna keç</a>
+  <header class="site-header" id="site-header"></header>
+  <main id="app" tabindex="-1">
+    <noscript><p class="container">VAZEDGAME-dən istifadə üçün brauzerdə JavaScript aktiv olmalıdır.</p></noscript>
+  </main>
+  <footer class="site-footer" id="site-footer"></footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

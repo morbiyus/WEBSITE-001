@@ -2,10 +2,11 @@
   "name": "vazedgame",
   "version": "1.0.0",
   "private": true,
-  "description": "VAZEDGAME — Black and Yellow gaming platform (authentication via Supabase)",
+  "description": "VAZEDGAME — black and gold gaming platform and digital game store",
   "main": "index.html",
   "scripts": {
     "dev": "vercel dev",
+    "dev:local": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev-server.mjs",
     "build": "echo 'VAZEDGAME: Static site - no build step required'",
     "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/**/*.test.mjs\""
   },

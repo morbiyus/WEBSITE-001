@@ -25,9 +25,10 @@ let ipCounter = 0;
  * Builds a fake IncomingMessage. A unique client IP is used per request by
  * default so that per-IP rate limits do not leak between tests.
  */
-export function makeReq({ method = 'POST', body, headers = {}, cookie, ip } = {}) {
+export function makeReq({ method = 'POST', body, headers = {}, cookie, ip, url = '/' } = {}) {
   const req = new EventEmitter();
   req.method = method;
+  req.url = url;
   ipCounter += 1;
   req.headers = {
     host: HOST,

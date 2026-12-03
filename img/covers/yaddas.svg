@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Yaddaş oyununun üz qabığı">
+<rect width="600" height="800" fill="#000"/>
+<path d="M37.0 53.0H137.0L155.0 71.0V213.0H37.0Z" fill="#FFD200"/>
+<path d="M80.0 133.0L96.0 117.0L112.0 133.0L96.0 149.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M173.0 53.0H273.0L291.0 71.0V213.0H173.0Z" fill="#FFD200"/>
+<path d="M216.0 133.0L232.0 117.0L248.0 133.0L232.0 149.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M309.0 53.0H409.0L427.0 71.0V213.0H309.0Z" fill="#FFD200"/>
+<path d="M352.0 133.0L368.0 117.0L384.0 133.0L368.0 149.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<rect x="445.0" y="53.0" width="118" height="160" fill="#fff"/>
+<path d="M504.0 97.0L534.0 133.0L504.0 169.0L474.0 133.0Z" fill="#000"/>
+<path d="M37.0 231.0H137.0L155.0 249.0V391.0H37.0Z" fill="#FFD200"/>
+<path d="M80.0 311.0L96.0 295.0L112.0 311.0L96.0 327.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<rect x="173.0" y="231.0" width="118" height="160" fill="#fff"/>
+<path d="M232.0 277.0L266.0 337.0H198.0Z" fill="#000"/>
+<path d="M309.0 231.0H409.0L427.0 249.0V391.0H309.0Z" fill="#FFD200"/>
+<path d="M352.0 311.0L368.0 295.0L384.0 311.0L368.0 327.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M445.0 231.0H545.0L563.0 249.0V391.0H445.0Z" fill="#FFD200"/>
+<path d="M488.0 311.0L504.0 295.0L520.0 311.0L504.0 327.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M37.0 409.0H137.0L155.0 427.0V569.0H37.0Z" fill="#FFD200"/>
+<path d="M80.0 489.0L96.0 473.0L112.0 489.0L96.0 505.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M173.0 409.0H273.0L291.0 427.0V569.0H173.0Z" fill="#FFD200"/>
+<path d="M216.0 489.0L232.0 473.0L248.0 489.0L232.0 505.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M309.0 409.0H409.0L427.0 427.0V569.0H309.0Z" fill="#FFD200"/>
+<path d="M352.0 489.0L368.0 473.0L384.0 489.0L368.0 505.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M445.0 409.0H545.0L563.0 427.0V569.0H445.0Z" fill="#FFD200"/>
+<path d="M488.0 489.0L504.0 473.0L520.0 489.0L504.0 505.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M37.0 587.0H137.0L155.0 605.0V747.0H37.0Z" fill="#FFD200"/>
+<path d="M80.0 667.0L96.0 651.0L112.0 667.0L96.0 683.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<path d="M173.0 587.0H273.0L291.0 605.0V747.0H173.0Z" fill="#FFD200"/>
+<path d="M216.0 667.0L232.0 651.0L248.0 667.0L232.0 683.0Z" fill="none" stroke="#000" stroke-width="4"/>
+<rect x="309.0" y="587.0" width="118" height="160" fill="#fff"/>
+<path d="M368.0 633.0L402.0 693.0H334.0Z" fill="#000"/>
+<path d="M445.0 587.0H545.0L563.0 605.0V747.0H445.0Z" fill="#FFD200"/>
+<path d="M488.0 667.0L504.0 651.0L520.0 667.0L504.0 683.0Z" fill="none" stroke="#000" stroke-width="4"/>
+</svg>

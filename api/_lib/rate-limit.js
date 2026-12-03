@@ -72,4 +72,8 @@ export const LIMITS = {
   LOGIN_FAILURES_PER_EMAIL: { limit: 5, windowMs: 15 * 60 * 1000 },
   REGISTER_PER_IP: { limit: 5, windowMs: 60 * 60 * 1000 },
   SESSION_PER_IP: { limit: 120, windowMs: 5 * 60 * 1000 },
+  CATALOG_PER_IP: { limit: 300, windowMs: 5 * 60 * 1000 },
+  STORE_PER_IP: { limit: 300, windowMs: 5 * 60 * 1000 },
+  ORDER_CREATE_PER_IP: { limit: 20, windowMs: 60 * 60 * 1000 },
+  PROFILE_PER_IP: { limit: 30, windowMs: 60 * 60 * 1000 },
 };
