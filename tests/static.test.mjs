@@ -60,3 +60,25 @@ test('no service-role or secret key is referenced by application code', () => {
     assert.ok(!/SERVICE_ROLE|SECRET_KEY|JWT_SECRET|POSTGRES_/.test(text), `${f} must not use privileged secrets`);
   }
 });
+
+test('every signup field error target exists (showFieldError id mapping)', () => {
+  const app = read('js/app.js');
+  const calls = [...app.matchAll(/showFieldError\('(su\w+)'/g)].map((m) => m[1]);
+  assert.ok(calls.length >= 3);
+  for (const field of new Set(calls)) {
+    const target = field.replace(/^su/, 'err');
+    assert.ok(app.includes(`id="${target}"`), `${field} -> #${target} exists`);
+    assert.ok(app.includes(`id="${field}"`), `#${field} input exists`);
+  }
+  assert.ok(app.includes("fieldId.replace(/^su/, 'err')"), 'showFieldError uses the same mapping');
+});
+
+test('inline SVG path data is well-formed (no console errors)', () => {
+  const html = read('index.html');
+  for (const [, d] of html.matchAll(/<path d="([^"]*)"/g)) {
+    for (const seg of d.split('C').slice(1)) {
+      const nums = seg.replace(/Z/g, '').trim().split(/\s+/).filter(Boolean);
+      assert.equal(nums.length % 6, 0, `cubic segment needs 6 numbers: C${seg.slice(0, 40)}`);
+    }
+  }
+});

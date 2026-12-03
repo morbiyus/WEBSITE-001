@@ -43,7 +43,9 @@ async function handleGet(req, res) {
     });
   }
 
-  return sendJson(res, 401, { success: false, authenticated: false, code: 'NO_SESSION', error: NO_SESSION });
+  // Signed out is a normal state for a page load, not an error: answer 200 so
+  // every anonymous visitor's console does not show a failed request.
+  return sendJson(res, 200, { success: true, authenticated: false, code: 'NO_SESSION' });
 }
 
 async function handleRefresh(req, res) {

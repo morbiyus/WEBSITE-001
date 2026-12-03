@@ -261,10 +261,10 @@ test('login: missing fields and cross-site requests', async () => {
 
 // ---------- session ----------
 
-test('session GET: no cookies means anonymous 401', async () => {
+test('session GET: no cookies means anonymous (200, not an error)', async () => {
   fetchMock = mockFetch({});
   const res = await run(session, { method: 'GET' });
-  assert.equal(res.statusCode, 401);
+  assert.equal(res.statusCode, 200);
   assert.equal(res.body.authenticated, false);
   assert.equal(fetchMock.calls.length, 0);
 });
@@ -314,7 +314,8 @@ test('session GET: revoked refresh token clears cookies', async () => {
     'POST /auth/v1/token': () => ({ status: 400, body: { error_code: 'refresh_token_already_used' } }),
   });
   const res = await run(session, { method: 'GET', cookie: sessionCookie });
-  assert.equal(res.statusCode, 401);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.authenticated, false);
   const cookies = cookiesOf(res);
   assert.equal(cookies.length, 4);
   cookies.forEach((c) => assert.match(c, /Max-Age=0/));

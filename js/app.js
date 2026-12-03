@@ -707,7 +707,8 @@
     },
 
     showFieldError(fieldId, msg){
-      const err = document.getElementById('err' + fieldId.charAt(0).toUpperCase() + fieldId.slice(1));
+      // suUsername -> errUsername, suEmail -> errEmail, ...
+      const err = document.getElementById(fieldId.replace(/^su/, 'err'));
       const inp = document.getElementById(fieldId);
       if(err){ err.textContent = msg; err.classList.add('show'); }
       if(inp) inp.classList.add('error');
