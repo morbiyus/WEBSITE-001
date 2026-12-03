@@ -1,0 +1,145 @@
+/**
+ * VAZEDGAME — shared helpers for the store API (catalog, orders, profile, admin).
+ *
+ * Every request that acts for a user sends that user's own access token to
+ * Supabase, so Row Level Security and the database functions decide what is
+ * allowed. Prices, owners and statuses are never taken from the browser.
+ */
+
+import { HttpError, MESSAGES } from './http.js';
+import { readSessionTokens } from './cookies.js';
+
+export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const AVAILABILITY = ['available', 'preorder', 'out_of_stock'];
+export const ORDER_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'];
+export const KINDS = ['browser', 'digital'];
+
+/** Fixed, user-facing messages for the codes the database functions raise. */
+export const STORE_ERRORS = {
+  NOT_AUTHENTICATED: [401, 'Davam etmək üçün daxil olun.'],
+  SESSION_EXPIRED: [401, 'Sessiyanın müddəti bitib. Zəhmət olmasa, yenidən daxil olun.'],
+  FORBIDDEN: [403, 'Bu bölməyə giriş icazəniz yoxdur.'],
+  PRODUCT_NOT_FOUND: [404, 'Məhsul tapılmadı.'],
+  PRODUCT_UNAVAILABLE: [409, 'Bu məhsul hazırda stokda yoxdur.'],
+  TOO_MANY_PENDING: [409, 'Gözləmədə 5 sifarişiniz var. Yeni sifariş üçün onların təsdiqini gözləyin və ya birini ləğv edin.'],
+  NOTE_TOO_LONG: [400, 'Qeyd ən çox 500 simvol ola bilər.'],
+  ORDER_NOT_FOUND: [404, 'Sifariş tapılmadı.'],
+  ORDER_NOT_CANCELLABLE: [409, 'Bu sifariş artıq emal olunur və ləğv edilə bilməz.'],
+  INVALID_USERNAME: [400, 'İstifadəçi adı 3-30 simvol, hərf/rəqəm/_ olmalıdır.'],
+  INVALID_DISPLAY_NAME: [400, 'Ad ən çox 60 simvol ola bilər.'],
+  USERNAME_TAKEN: [409, 'Bu istifadəçi adı artıq tutulub. Başqa ad seçin.'],
+  PROFILE_NOT_FOUND: [404, 'Profil tapılmadı.'],
+  INVALID_STATUS: [400, 'Yanlış status.'],
+  INVALID_PRODUCT: [400, 'Məhsul məlumatlarında səhv var. Xanaları yoxlayın.'],
+  SLUG_TAKEN: [409, 'Bu ünvan (slug) artıq istifadə olunur.'],
+  INVALID_REQUEST: [400, 'Sorğu düzgün deyil.'],
+};
+
+export function storeError(code) {
+  const [status, message] = STORE_ERRORS[code] || [400, STORE_ERRORS.INVALID_REQUEST[1]];
+  return new HttpError(status, code, message);
+}
+
+/** Access token from the cookie, or 401 SESSION_EXPIRED (the browser then refreshes). */
+export function requireAccessToken(req) {
+  const { accessToken } = readSessionTokens(req);
+  if (!accessToken) throw storeError('SESSION_EXPIRED');
+  return accessToken;
+}
+
+/**
+ * Turns a failed PostgREST/RPC result into an HttpError.
+ * Known codes raised by our functions arrive as { code: 'P0001', message: 'CODE' }.
+ */
+export function upstreamError(result, context) {
+  const d = (result && result.data) || {};
+  const pgCode = String(d.code || '');
+  const message = String(d.message || '');
+
+  if (result.status === 401 || pgCode === 'PGRST301' || pgCode === 'PGRST303') {
+    return storeError('SESSION_EXPIRED');
+  }
+  if (pgCode === 'P0001' && STORE_ERRORS[message]) return storeError(message);
+  if (pgCode === '23505' && message.includes('profiles_username_unique')) return storeError('USERNAME_TAKEN');
+  if (pgCode === '23505' && message.includes('products_slug_key')) return storeError('SLUG_TAKEN');
+  if (pgCode === '23514' || pgCode === '22P02' || pgCode === '22003' || pgCode === '23502') {
+    return storeError(context === 'admin' ? 'INVALID_PRODUCT' : 'INVALID_REQUEST');
+  }
+  if (result.status === 403 || pgCode === '42501') return storeError('FORBIDDEN');
+  if (result.status === 404 && pgCode === 'PGRST202') {
+    // Function missing: the store migration has not been applied yet.
+    console.error(`[${context}] store function missing (migration 004 not applied?)`);
+    return new HttpError(503, 'UPSTREAM_UNAVAILABLE', MESSAGES.UPSTREAM_UNAVAILABLE);
+  }
+  console.error(`[${context}] upstream error:`, result.status, pgCode || 'no_code');
+  return new HttpError(503, 'UPSTREAM_UNAVAILABLE', MESSAGES.UPSTREAM_UNAVAILABLE);
+}
+
+const toNumber = (v) => (v === null || v === undefined ? 0 : Number(v));
+
+export function publicProduct(row) {
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary || '',
+    description: row.description || '',
+    kind: row.kind,
+    platform: row.platform,
+    region: row.region,
+    price: toNumber(row.price),
+    currency: row.currency || 'AZN',
+    availability: row.availability,
+    coverUrl: row.cover_url || '',
+  };
+}
+
+export function adminProduct(row) {
+  return {
+    ...publicProduct(row),
+    isPublished: Boolean(row.is_published),
+    sortOrder: row.sort_order,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function publicOrder(row) {
+  return {
+    id: row.id,
+    orderNo: row.order_no,
+    status: row.status,
+    productSlug: row.product_slug,
+    productTitle: row.product_title,
+    productPlatform: row.product_platform,
+    productRegion: row.product_region,
+    productCoverUrl: row.product_cover_url || '',
+    unitPrice: toNumber(row.unit_price),
+    currency: row.currency || 'AZN',
+    customerNote: row.customer_note || '',
+    adminNote: row.admin_note || '',
+    createdAt: row.created_at,
+    statusChangedAt: row.status_changed_at,
+  };
+}
+
+export function adminOrder(row) {
+  return {
+    ...publicOrder(row),
+    customerEmail: row.customer_email || '',
+    customerUsername: row.customer_username || '',
+  };
+}
+
+export const PRODUCT_COLUMNS =
+  'id,slug,title,summary,description,kind,platform,region,price,currency,availability,cover_url,is_published,sort_order,updated_at';
+export const ORDER_COLUMNS =
+  'id,order_no,status,product_slug,product_title,product_platform,product_region,product_cover_url,unit_price,currency,customer_note,admin_note,created_at,status_changed_at';
+
+/** Optional trimmed string with a maximum length; throws INVALID_REQUEST otherwise. */
+export function optionalText(value, max, code = 'INVALID_REQUEST') {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw storeError(code);
+  const text = value.trim();
+  if (text.length > max) throw storeError(code);
+  return text;
+}

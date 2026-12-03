@@ -2,7 +2,7 @@
  * VAZEDGAME — shared session logic used by the auth API functions.
  */
 
-import { getUser, refreshGrant, signOut, getOwnProfile } from './supabase.js';
+import { getUser, refreshGrant, signOut, getOwnProfile, isAdmin } from './supabase.js';
 import { readSessionTokens, sessionCookies, clearSessionCookies } from './cookies.js';
 
 function isUpstreamFailure(result) {
@@ -16,17 +16,22 @@ export function toPublicUser(user, profile) {
     email: user.email || '',
     username: (profile && profile.username) || '',
     displayName: (profile && profile.display_name) || '',
+    createdAt: user.created_at || null,
+    isAdmin: Boolean(profile && profile.isAdmin),
   };
 }
 
 /** Loads the profile; a profile failure must never break authentication. */
 export async function loadProfile(accessToken, userId) {
-  try {
-    return await getOwnProfile(accessToken, userId);
-  } catch (err) {
-    console.error('[session] profile lookup failed:', err && err.name);
-    return null;
-  }
+  const [profile, admin] = await Promise.all([
+    getOwnProfile(accessToken, userId).catch((err) => {
+      console.error('[session] profile lookup failed:', err && err.name);
+      return null;
+    }),
+    isAdmin(accessToken).catch(() => false),
+  ]);
+  if (!profile) return admin ? { isAdmin: true } : null;
+  return { ...profile, isAdmin: admin };
 }
 
 /**
