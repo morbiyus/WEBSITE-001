@@ -1,95 +1,62 @@
 # VAZEDGAME
 
-Veb-bazlı oyun platforması. Qara və Sarı temalı, 3D animasiya ilə səhifə keçidləri, demo rejimində qeydiyyat və daxil olma.
+Veb-əsaslı oyun platforması: qara-sarı dizayn, Supabase ilə qeydiyyat və daxil olma, Snake oyunu.
 
-## Canlı Sayt
-https://vazedgame.vercel.app
+- Canlı sayt: https://vazedgame.vercel.app
+- Təklif və şikayət: vasifmikayilov00@gmail.com
 
-## ✅ Xüsusiyyətlər (Tamamlı)
+## Xüsusiyyətlər
 
-- Sayt adı: **VAZEDGAME** (kartal logosu)
-- Tema: Qara və Sarı
-- 3D animasiya ilə səhifə keçidləri
-- Üst saolda **Daxil ol** və **Qeydiyyatdan Keç** düymeleri
-- 3 xanalı Qeydiyyat prosesi (demo rejim):
-  1. Təkrarlanmayan İstifadəçi adı (hərf, rəqəm, `_`)
-  2. Şifrə (6–16 simvol, hərf+rəqəm+xüsusi işarət)
-  3. Şifrə təkrarı (doğrulama kodu tələb olunmur)
-- Oyun kataloq (3 oyun, hələ hazırlanma mərhələsində)
-- Profil səhifəsi (demo)
-- Çıxış funksiyası
-- Təklif və şikayət e-poçtı: vasifmikayilov00@gmail.com
-- Responsive dizayn (mobil, planshet, masaüstü)
+- Qeydiyyat: istifadəçi adı (3–30 simvol, hərf/rəqəm/`_`, böyük-kiçik hərfdən asılı olmayaraq unikal), e-poçt, şifrə (6–72 simvol)
+- Daxil olma, səhifə yenilənəndə sessiyanın bərpası, çıxış (sessiya Supabase-də də ləğv olunur)
+- Profil səhifəsi
+- Oyun kataloqu: Snake (oynanılır), Klikləyici və Yaddaş (tezliklə)
 
-## ⚠️ Demo Rejim — Mühütlü Xətaxdır
+## Arxitektura
 
-Bu versiya **sıfır büdcə (zero budget)**-də hazırlanmışdır və **demo rejimində** çalışır:
+| Hissə | Texnologiya |
+|---|---|
+| Frontend | Vanilla HTML/CSS/JS (`index.html`, `js/app.js`, `css/style.css`) |
+| API | Vercel Node funksiyaları: `api/auth/{register,login,session,logout}.js`, ortaq kod `api/_lib/` |
+| Auth və verilənlər bazası | Supabase Auth + `public.profiles` cədvəli (RLS aktiv) |
+| Hosting | Vercel (Hobby) |
 
-| Xüsusiyyət | Status | Açıklama |
-|----------|--------|----------|
-| E-poçt doğrulaması | ❌ Deaktiv-edilib | Real e-poçt xidməti (Resend, SMTP və s.) utilisée edilmir |
-| Gerçek authentikasiya | ❌ Deaktiv-edilib | Daxil olma və qeydiyyat yalnız demo rejimində |
-| Şifrə saxlanması | ❌ Yoxdur | Şifrə heçkədə (localStorage, sessionStorage, server) saxlanılmır |
-| Server oturumu | ❌ Deaktiv-edilib | Oturum yalnız sessionStorage-dadır (sekme bağlandığında silinir) |
-| Veritabanı | ❌ Yoxdur | Heçkə bir veritabanı praktikmir |
+Təhlükəsizlik prinsipləri:
 
-## Qeydiyyat Maddeleri (Demo, Azerbaijanca)
+- Tokenlər yalnız `HttpOnly; Secure; SameSite=Strict` cookie-lərdə saxlanılır, JSON cavablarında heç vaxt qaytarılmır.
+- Server yalnız `SUPABASE_URL` və `SUPABASE_ANON_KEY` istifadə edir; profil istifadəçinin öz tokeni ilə oxunur, RLS yalnız öz sətrini göstərir. Service-role açarı kodda **istifadə olunmur**.
+- State dəyişdirən sorğularda Origin yoxlaması (CSRF), JSON tələbi, sorğu ölçüsü limiti, rate limiting.
+- Bütün səhv mesajları sabit və Azərbaycan dilindədir; Supabase-in xam cavabları və tokenlər loglanmır.
 
-- Username təkrarlanarsa xəbərdarlık göstərilir (frontend-də).
-- E-poçt ünvanı yoxlanılır (frontend-də).
-- Şifrə uyğun olmasa yenidən yoxlama xəbərdarlığı verilir.
-- E-poçt doğrulama kodu tələb olunmur (demo rejim).
-- Daxil olma hər hansı boş olmayan username və şifrə ilə qəbul edilir (demo).
+## Mühit dəyişənləri
 
-## Texniki Mımari
+| Ad | Harada | Qeyd |
+|---|---|---|
+| `SUPABASE_URL` | Vercel (server) | Layihə URL-i, məs. `https://<ref>.supabase.co` |
+| `SUPABASE_ANON_KEY` | Vercel (server) | Anon/publishable açar |
 
-- Frontend: Vanilla HTML/CSS/JS (React və ya digər framework istifadə edilmir)
-- Backend: Yoxdur (api routes 503 qaytarır)
-- E-poçt servisi: Yoxdur (deaktiv-edilib)
-- Şifrə hashilməsi: Yoxdur (şifrə saxlanılmır)
-- Oturum: sessionStorage (yalnız demo, Yerli)
+Preview və Production ayrı Supabase layihələrinə işarə etməlidir (Preview → TEST layihəsi).
 
-## Tələb olunan Ortam Dəyşənləri
+## Verilənlər bazası
 
-**Heçkə biri tələb olunmur.** Heçkə bir API açarı, veritabanı və ya əobilə xidmət lazımdir.
+- `supabase/migrations/001_create_profiles.sql` — Production-da artıq tətbiq olunub (cədvəl, unikal index, RLS, signup trigger).
+- `supabase/migrations/003_profiles_hardening_PROD.sql` — Production üçün gücləndirmə (yalnız təsdiqlənmiş release planı ilə).
+- `supabase/preview/` — yalnız TEST layihəsi üçün skriptlər.
 
-## Yerli Depot (GitHub)
-https://github.com/morbiyus/WEBSITE-001
-
-## Yerli İşə Salmaq
-
-`index.html` faylını hər hansı brauzerdə açın. API routes yalnız Vercel-də işləyər (503 qaytarır).
-
-## İnternetdə Açmaq
-
-Bu qovladaki faylları host etdimək lazımdır:
-- Vercel (Hobby ücretsiz plan — statik fayllar)
-- GitHub Pages (yalnız statik fayllar)
-- Netlify (ücretsiz plan)
-
-## Yerli Paket Yükləmə
-
-Heçkə bir paket yükləmə tələb olunmur (`dependencies: {}`).
-
-## Vercel Dağıtımı
+## Testlər
 
 ```bash
-vercel --prod
+npm test
 ```
 
-## Qeyd
+Node.js 22+ tələb olunur, əlavə paket yükləmək lazım deyil. Testlər Supabase-ə qoşulmur (`fetch` saxtalaşdırılır). CI: `.github/workflows/test.yml`.
 
-Bu versiya **demo amaçlıdır** və gerçek bir oyun platforması deyil. Gerçek authentikasiya, e-poçt doğrulaması və veritabanı üçün ücretli xidmətlər (Vercel Postgres, Supabase, Resend və s.) tələb olunur. Bu reversiya yalınzca interfeksi və demo istifadəçi akışını göstərir.
-
-## Deployment Commands
+## Yerli işə salmaq
 
 ```bash
-# Install (empty deps will succeed)
-npm install
-
-# Development mode
 vercel dev
-
-# Production deployment
-vercel --prod
 ```
+
+## Deploy
+
+Deploy Git vasitəsilə avtomatikdir: hər branch üçün Preview, `main` üçün Production. `main`-ə birbaşa push etməyin — dəyişikliklər Pull Request ilə gəlməlidir.
