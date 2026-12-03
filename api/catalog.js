@@ -14,7 +14,8 @@ import { SLUG_PATTERN, PRODUCT_COLUMNS, publicProduct, storeError, upstreamError
 
 export default async function handler(req, res) {
   setBaseHeaders(res);
-  if (req.method !== 'GET') return methodNotAllowed(res, ['GET']);
+  // HEAD is answered like GET (Node drops the body); used by monitors and link previews.
+  if (req.method !== 'GET' && req.method !== 'HEAD') return methodNotAllowed(res, ['GET', 'HEAD']);
   if (!getConfig()) return sendError(res, 500, 'SERVER_CONFIG', MESSAGES.SERVER_CONFIG);
 
   try {

@@ -66,9 +66,10 @@ test('catalog: single product by slug, 404 for unknown or malformed slugs', asyn
   assert.equal(fetchMock.calls.length, 2, 'malformed slug never reaches the database');
 });
 
-test('catalog: only GET; upstream outage → 503', async () => {
+test('catalog: GET and HEAD only; upstream outage → 503', async () => {
   fetchMock = mockFetch({ 'GET /rest/v1/products': () => ({ status: 500, body: {} }) });
   assert.equal((await run(catalog, { method: 'POST', body: {} })).statusCode, 405);
+  assert.equal((await run(catalog, { method: 'HEAD', url: '/api/catalog' })).statusCode, 503);
   assert.equal((await run(catalog, { method: 'GET', url: '/api/catalog' })).statusCode, 503);
 });
 
