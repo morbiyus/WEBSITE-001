@@ -25,7 +25,8 @@
 -- Safe to run while the old app (main@195329c) is live: that version never
 -- reads profiles through the API. Runs in one transaction with a short lock
 -- timeout; if anything fails, nothing changes. Rollback:
--- 003_profiles_hardening_PROD_rollback.sql
+-- supabase/rollbacks/003_profiles_hardening_PROD_rollback.sql (kept outside
+-- supabase/migrations so the Supabase GitHub integration never runs it)
 -- =====================================================================
 
 begin;
