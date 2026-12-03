@@ -40,8 +40,10 @@ Preview və Production ayrı Supabase layihələrinə işarə etməlidir (Previe
 ## Verilənlər bazası
 
 - `supabase/migrations/001_create_profiles.sql` — Production-da artıq tətbiq olunub (cədvəl, unikal index, RLS, signup trigger).
-- `supabase/migrations/003_profiles_hardening_PROD.sql` — Production üçün gücləndirmə (yalnız təsdiqlənmiş release planı ilə).
+- `supabase/migrations/003_profiles_hardening_PROD.sql` — Production-da tətbiq olunub (2026-12-03): minimal hüquqlar, constraint-lər, `updated_at` trigger, signup trigger validasiyası.
+- `supabase/rollbacks/` — rollback skriptləri. **`supabase/migrations/`-a qoymayın**: Supabase GitHub inteqrasiyası `main`-ə hər push-da o qovluqdakı faylları Production-a tətbiq edir.
 - `supabase/preview/` — yalnız TEST layihəsi üçün skriptlər.
+- `scripts/db-security-check.mjs` — TEST bazasında RLS/hüquq yoxlaması (Production-da işləməkdən imtina edir).
 
 ## Testlər
 

@@ -82,3 +82,15 @@ test('inline SVG path data is well-formed (no console errors)', () => {
     }
   }
 });
+
+test('supabase/migrations is safe for the Supabase GitHub integration', () => {
+  // The integration applies every file in supabase/migrations to Production on
+  // each push to main. Rollbacks must never live there, and versions (the
+  // prefix before the first "_") must be unique.
+  const files = readdirSync(root + 'supabase/migrations').filter((f) => f.endsWith('.sql'));
+  const versions = files.map((f) => f.split('_')[0]);
+  assert.equal(new Set(versions).size, versions.length, `duplicate migration versions: ${files.join(', ')}`);
+  for (const f of files) {
+    assert.ok(!/rollback|revert|down/i.test(f), `${f} must not be in supabase/migrations`);
+  }
+});
