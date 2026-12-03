@@ -148,3 +148,11 @@ test('migration 004 never grants writes on store tables to API roles', () => {
     if (/security definer/i.test(body)) assert.match(body, /set search_path = ''/);
   }
 });
+
+test('the eagle mark is identical in the UI, /img/eagle.svg and the favicon', async () => {
+  const { EAGLE_PATH, EAGLE_VIEWBOX } = await import('../js/lib/dom.js');
+  const file = read('img/eagle.svg');
+  assert.ok(file.includes(`viewBox="${EAGLE_VIEWBOX}"`), 'same viewBox');
+  assert.ok(file.includes(`d="${EAGLE_PATH}"`), 'img/eagle.svg uses the same path');
+  assert.ok(read('favicon.svg').includes(`d="${EAGLE_PATH}"`), 'favicon uses the same path');
+});
