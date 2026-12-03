@@ -1,58 +1,104 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import vm from 'node:vm';
+import { join } from 'node:path';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (p) => readFileSync(root + p, 'utf8');
 
-test('frontend never touches session cookies directly', () => {
-  const app = read('js/app.js');
-  assert.ok(!app.includes('document.cookie'), 'HttpOnly cookies are managed by the server only');
-  assert.ok(!/localStorage\.(setItem|getItem)\(['"][^'"]*token/i.test(app), 'no tokens in localStorage');
+function walk(dir) {
+  return readdirSync(root + dir).flatMap((name) => {
+    const rel = join(dir, name);
+    return statSync(root + rel).isDirectory() ? walk(rel) : [rel];
+  });
+}
+const frontendFiles = () => walk('js').filter((f) => f.endsWith('.js'));
+
+test('frontend never touches session cookies or stores tokens', () => {
+  for (const f of frontendFiles()) {
+    const text = read(f);
+    assert.ok(!text.includes('document.cookie'), `${f}: HttpOnly cookies are managed by the server only`);
+    assert.ok(!/localStorage\.(setItem|getItem)\(['"][^'"]*token/i.test(text), `${f}: no tokens in localStorage`);
+  }
 });
 
-test('frontend escape() really escapes HTML', () => {
-  const app = read('js/app.js');
-  // Run app.js in a sandbox with a minimal DOM stub and read window.app.
-  const sandbox = {
-    window: {},
-    document: { addEventListener() {} },
-    localStorage: { getItem() { return null; }, setItem() {} },
-    requestAnimationFrame() {},
-    setTimeout,
-    console,
-  };
-  vm.runInNewContext(app, sandbox);
-  const escape = sandbox.window.app.escape.bind(sandbox.window.app);
+test('frontend never builds HTML from strings (no innerHTML / insertAdjacentHTML / document.write)', () => {
+  for (const f of frontendFiles()) {
+    const text = read(f);
+    assert.ok(!/\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML|document\.write/.test(text), `${f} must use DOM APIs / textContent`);
+  }
+});
+
+test('escape() really escapes HTML', async () => {
+  const { escape } = await import('../js/lib/dom.js');
   assert.equal(escape('<img src=x onerror="a()">'), '&lt;img src=x onerror=&quot;a()&quot;&gt;');
   assert.equal(escape("O'Neil & co"), 'O&#39;Neil &amp; co');
 });
 
-test('vercel.json routes every function file that exists, and nothing else', () => {
+test('index.html has no inline scripts, handlers or styles (CSP: script-src/style-src self)', () => {
+  const html = read('index.html');
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'no inline <script>');
+  assert.ok(!/\son[a-z]+=/i.test(html), 'no inline event handlers');
+  assert.ok(!/\sstyle=/i.test(html), 'no inline style attributes');
+  assert.ok(!/<style/i.test(html), 'no <style> blocks');
+});
+
+test('frontend sets no inline style attributes (CSP style-src self)', () => {
+  for (const f of frontendFiles()) {
+    const text = read(f);
+    assert.ok(!/setAttribute\(\s*['"]style['"]|\bstyle:\s*['"]/.test(text), `${f}: use classes or element.style (CSSOM) instead`);
+  }
+});
+
+test('vercel.json builds and routes every API function, and nothing else', () => {
   const config = JSON.parse(read('vercel.json'));
   const fnBuilds = config.builds.filter((b) => b.use === '@vercel/node').map((b) => b.src);
   for (const src of fnBuilds) assert.ok(existsSync(root + src), `${src} exists`);
-  const authFiles = readdirSync(root + 'api/auth').map((f) => `api/auth/${f}`);
-  assert.deepEqual(authFiles.sort(), fnBuilds.sort(), 'no unrouted or dead files in api/auth');
+  const apiFiles = [
+    ...readdirSync(root + 'api').filter((f) => f.endsWith('.js')).map((f) => `api/${f}`),
+    ...readdirSync(root + 'api/auth').map((f) => `api/auth/${f}`),
+  ];
+  assert.deepEqual(apiFiles.sort(), fnBuilds.sort(), 'no unrouted or dead API files');
+  for (const src of fnBuilds) {
+    const route = `/${src.replace(/\.js$/, '')}`;
+    assert.ok(config.routes.some((r) => r.src === route && r.dest === `/${src}`), `${route} is routed`);
+  }
+  assert.ok(fnBuilds.length <= 12, 'Vercel Hobby allows at most 12 functions per deployment');
 });
 
-test('security headers are configured for every route', () => {
+test('static assets the page needs are included in the deployment', () => {
+  const config = JSON.parse(read('vercel.json'));
+  const globs = config.builds.filter((b) => b.use === '@vercel/static').map((b) => b.src);
+  for (const g of ['index.html', 'css/*.css', 'js/**/*.js', 'fonts/*', 'img/**/*.svg', 'favicon.svg']) {
+    assert.ok(globs.includes(g), `${g} is deployed`);
+  }
+  assert.ok(existsSync(root + 'fonts/archivo-latin-standard-normal.woff2'));
+  assert.ok(existsSync(root + 'fonts/archivo-latin-ext-standard-normal.woff2'));
+  assert.ok(existsSync(root + 'fonts/Archivo-OFL.txt'), 'font license ships with the font');
+  for (const slug of ['snake', 'klikleyici', 'yaddas']) assert.ok(existsSync(root + `img/covers/${slug}.svg`));
+});
+
+test('security headers are configured for every route, with a strict CSP', () => {
   const config = JSON.parse(read('vercel.json'));
   const headerRoute = config.routes.find((r) => r.headers && r.src === '/(.*)');
   assert.ok(headerRoute, 'global header route exists');
   const h = headerRoute.headers;
   assert.equal(h['X-Frame-Options'], 'DENY');
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
-  assert.match(h['Content-Security-Policy'], /frame-ancestors 'none'/);
+  const csp = h['Content-Security-Policy'];
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.match(csp, /style-src 'self'(;|$)/);
+  assert.ok(!/unsafe-inline|unsafe-eval/.test(csp));
 });
 
 test('no service-role or secret key is referenced by application code', () => {
   const files = [
+    ...readdirSync(root + 'api').filter((f) => f.endsWith('.js')).map((f) => `api/${f}`),
     ...readdirSync(root + 'api/auth').map((f) => `api/auth/${f}`),
     ...readdirSync(root + 'api/_lib').map((f) => `api/_lib/${f}`),
-    'js/app.js',
+    ...frontendFiles(),
     'index.html',
   ];
   for (const f of files) {
@@ -61,36 +107,44 @@ test('no service-role or secret key is referenced by application code', () => {
   }
 });
 
-test('every signup field error target exists (showFieldError id mapping)', () => {
-  const app = read('js/app.js');
-  const calls = [...app.matchAll(/showFieldError\('(su\w+)'/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 3);
-  for (const field of new Set(calls)) {
-    const target = field.replace(/^su/, 'err');
-    assert.ok(app.includes(`id="${target}"`), `${field} -> #${target} exists`);
-    assert.ok(app.includes(`id="${field}"`), `#${field} input exists`);
+test('every route view exists and is imported', () => {
+  const main = read('js/main.js');
+  for (const [, path] of main.matchAll(/from '\.\/(views\/[a-z]+\.js)'/g)) {
+    assert.ok(existsSync(root + 'js/' + path), `${path} exists`);
   }
-  assert.ok(app.includes("fieldId.replace(/^su/, 'err')"), 'showFieldError uses the same mapping');
 });
 
-test('inline SVG path data is well-formed (no console errors)', () => {
-  const html = read('index.html');
-  for (const [, d] of html.matchAll(/<path d="([^"]*)"/g)) {
-    for (const seg of d.split('C').slice(1)) {
-      const nums = seg.replace(/Z/g, '').trim().split(/\s+/).filter(Boolean);
-      assert.equal(nums.length % 6, 0, `cubic segment needs 6 numbers: C${seg.slice(0, 40)}`);
+test('SVG path data in brand art is well-formed (no console errors)', () => {
+  const files = ['favicon.svg', ...walk('img').filter((f) => f.endsWith('.svg'))];
+  for (const f of files) {
+    for (const [, d] of read(f).matchAll(/<path[^>]*\sd="([^"]*)"/g)) {
+      for (const seg of d.split('C').slice(1)) {
+        const nums = seg.replace(/[ZLHVM].*$/s, '').trim().split(/\s+/).filter(Boolean);
+        assert.equal(nums.length % 6, 0, `${f}: cubic segment needs 6 numbers: C${seg.slice(0, 40)}`);
+      }
     }
   }
 });
 
 test('supabase/migrations is safe for the Supabase GitHub integration', () => {
   // The integration applies every file in supabase/migrations to Production on
-  // each push to main. Rollbacks must never live there, and versions (the
-  // prefix before the first "_") must be unique.
+  // each push to main. Rollbacks and demo data must never live there, and
+  // versions (the prefix before the first "_") must be unique.
   const files = readdirSync(root + 'supabase/migrations').filter((f) => f.endsWith('.sql'));
   const versions = files.map((f) => f.split('_')[0]);
   assert.equal(new Set(versions).size, versions.length, `duplicate migration versions: ${files.join(', ')}`);
   for (const f of files) {
-    assert.ok(!/rollback|revert|down/i.test(f), `${f} must not be in supabase/migrations`);
+    assert.ok(!/rollback|revert|down|demo|test_only/i.test(f), `${f} must not be in supabase/migrations`);
+    assert.ok(!/demo-[a-z]/.test(read(`supabase/migrations/${f}`)), `${f} must not insert demo products`);
+  }
+});
+
+test('migration 004 never grants writes on store tables to API roles', () => {
+  const sql = read('supabase/migrations/004_store.sql');
+  assert.ok(!/grant\s+(insert|update|delete|all)[^;]*on\s+table\s+public\.(products|orders|admins)/i.test(sql));
+  assert.ok(/revoke all on table public\.admins from anon, authenticated/i.test(sql));
+  // every SECURITY DEFINER function pins search_path
+  for (const [, body] of sql.matchAll(/create or replace function([\s\S]*?)as \$/gi)) {
+    if (/security definer/i.test(body)) assert.match(body, /set search_path = ''/);
   }
 });
