@@ -6,14 +6,10 @@
   "main": "index.html",
   "scripts": {
     "dev": "vercel dev",
-    "deploy": "vercel --prod",
-    "build": "echo 'VAZEDGAME: Static site - no build step required'"
-  },
-  "dependencies": {
-    "@supabase/supabase-js": "^2.39.0",
-    "cookie": "^0.6.0"
+    "build": "echo 'VAZEDGAME: Static site - no build step required'",
+    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"tests/**/*.test.mjs\""
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=22.0.0"
   }
 }

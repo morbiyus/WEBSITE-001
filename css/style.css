@@ -492,8 +492,12 @@ button{cursor:pointer;font-family:inherit;border:none;background:none;}
 
 /* ========== RESPONSIVE ========== */
 @media(max-width:768px){
-  .nav{padding:12px 20px;}
+  .nav{padding:12px 20px;flex-wrap:wrap;row-gap:10px;}
   .logo{font-size:1.15rem;}
+  /* Keep every nav action (incl. Çıxış) on screen when signed in */
+  .nav-actions{flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:100%;}
+  .nav-actions .btn{padding:8px 14px;font-size:0.9rem;}
+  .nav-user{font-size:0.9rem;overflow-wrap:anywhere;}
   .hero{padding:40px 20px;flex-direction:column;gap:30px;text-align:center;}
   .hero-content{max-width:100%;}
   .hero-actions{justify-content:center;}
