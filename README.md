@@ -1,6 +1,6 @@
 # VAZEDGAME
 
-Qara-sarı premium oyun platforması və rəqəmsal oyun mağazası: pulsuz brauzer oyunları, məhsul kataloqu, sifariş sistemi, istifadəçi profili və admin paneli.
+Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, nərd və domino (kompüterə qarşı və dostla onlayn), pulsuz brauzer oyunları, məhsul kataloqu, sifariş sistemi, istifadəçi profili və admin paneli.
 
 - Canlı sayt: https://vazedgame.vercel.app
 - Təklif və şikayət: vasifmikayilov00@gmail.com
@@ -9,11 +9,12 @@ Qara-sarı premium oyun platforması və rəqəmsal oyun mağazası: pulsuz brau
 
 | Bölmə | Ünvan | Qısaca |
 |---|---|---|
-| Ana səhifə | `#/` | Şüar, mağazadakı yeni məhsullar, pulsuz oyunlar, sifariş addımları |
+| Ana səhifə | `#/` | 3D qartal, masa oyunları, mağazadakı yeni məhsullar, sürətli oyunlar, sifariş addımları |
 | Kataloq | `#/katalog` | Növ, platforma və axtarış süzgəcləri; kartlarda üz qabığı, platforma, region, qiymət, mövcudluq |
 | Məhsul | `#/mehsul/<slug>` | Təfərrüatlar və sifariş forması |
 | Sifariş | `#/sifaris/<id>` | Status xətti, məbləğ, qeydlər, gözləmədə olan sifarişi ləğv etmək |
-| Profil | `#/profil` | Sifariş tarixçəsi, hesab məlumatları, istifadəçi adını dəyişmək |
+| Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
+| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki) |
 | Pulsuz oyunlar | `#/oyunlar`, `#/oyna/<slug>` | Snake, Klikləyici, Yaddaş (rekordlar brauzerdə saxlanılır) |
 | Admin | `#/admin` | Sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
 | Məlumat | `#/nece-isleyir`, `#/mexfilik` | Sifariş qaydası, məxfilik |
@@ -38,9 +39,10 @@ Sonra həmin hesabla saytda səhifəni yeniləyin; başlıqda **Admin** linki g�
 | Hissə | Texnologiya |
 |---|---|
 | Frontend | HTML + CSS + ES modulları (`js/`), build addımı yoxdur; hash router |
-| Dizayn | Archivo (öz serverimizdən, SIL OFL), qara/sarı tokenlər `css/style.css`-də |
-| API | Vercel Node funksiyaları: `api/auth/*`, `api/catalog.js`, `api/orders.js`, `api/profile.js`, `api/admin.js` |
-| Verilənlər bazası | Supabase: `profiles`, `products`, `orders`, `admins` (hamısında RLS) |
+| Dizayn | Archivo (öz serverimizdən, SIL OFL); qara, qızılı və fil sümüyü rəngli tokenlər `css/style.css`-də; 3D keçidlər Web Animations API ilə |
+| API | Vercel Node funksiyaları: `api/auth/*`, `api/catalog.js`, `api/orders.js`, `api/profile.js`, `api/admin.js`, `api/rooms.js` |
+| Oyun qaydaları | `js/engines/` — şahmat, nərd, domino və kompüter rəqibləri; brauzer və server eyni kodu işlədir |
+| Verilənlər bazası | Supabase: `profiles`, `products`, `orders`, `admins`, `game_rooms` (hamısında RLS) |
 | Hosting | Vercel (Hobby) |
 
 Təhlükəsizlik prinsipləri:
@@ -51,12 +53,40 @@ Təhlükəsizlik prinsipləri:
 - CSP: yalnız saytın öz skript, stil və şriftləri; inline skript və ya inline stil yoxdur. Frontend istifadəçi məlumatını yalnız `textContent` ilə göstərir.
 - CSRF (Origin yoxlaması), sorğu ölçüsü limiti, rate limiting, sabit Azərbaycan dilli səhv mesajları.
 
+## Onlayn oyunlar
+
+Şahmat, nərd və domino dostla onlayn oynanılır: oyunçu otaq yaradır, 6 simvollu kodu və ya dəvət linkini göndərir, dostu qoşulur. Brauzerlər hər 1.5–6 saniyədə bir dəyişikliyi soruşur (realtime xidməti və əlavə xərc yoxdur; səhifə gizli olanda sorğu dayanır).
+
+Server hakimdir (`api/rooms.js`): hər gedişi `js/engines/` ilə yoxlayır, zəri və domino daşlarını kriptoqrafik təsadüfi ədədlə özü atır, hər oyunçuya yalnız öz görünüşünü göndərir (rəqibin domino daşları və bazar gizlidir). `game_rooms` cədvəlinə API hüququ yoxdur; funksiyalar yalnız `GAME_SERVER_SECRET` ilə işləyir. Bazada açarın özü yox, yalnız SHA-256 həşi `private.app_secrets` cədvəlində (API-yə açıq olmayan sxemdə) saxlanılır.
+
+Rəqib 3 dəqiqə gediş etməsə, digər oyunçu qələbəni tələb edə bilər. Heç kimin qoşulmadığı otaqlar 2 gündən, bitmiş oyunlar 30 gündən sonra silinir.
+
+### Açarı quraşdırmaq və ya dəyişmək
+
+Hər Supabase layihəsi üçün ayrı açar (TEST → Preview, əsas → Production). Açarı heç yerə yapışdırmayın və commit etməyin:
+
+```bash
+node -e "process.stdout.write(require('crypto').randomBytes(36).toString('base64url'))" > game-secret.txt
+node -e "const s=require('fs').readFileSync('game-secret.txt','utf8').trim();console.log(require('crypto').createHash('sha256').update(s).digest('hex'))"
+vercel env add GAME_SERVER_SECRET production --sensitive < game-secret.txt
+```
+
+Çıxan həşi (64 simvol) həmin layihənin SQL Editor-unda yazın:
+
+```sql
+insert into private.app_secrets (name, value) values ('game_server', '<sha256 hex>')
+on conflict (name) do update set value = excluded.value;
+```
+
+Sonra yenidən deploy edin və `game-secret.txt`-ni silin. Açar uyğun gəlməsə, onlayn oyunlar "müvəqqəti əlçatan deyil" deyir, Vercel loglarında `GAME_SERVER_SECRET mismatch` görünür; kompüterə qarşı oyun işləməyə davam edir.
+
 ## Mühit dəyişənləri
 
 | Ad | Harada | Qeyd |
 |---|---|---|
 | `SUPABASE_URL` | Vercel (server) | Layihə URL-i, məs. `https://<ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | Vercel (server) | Anon/publishable açar |
+| `GAME_SERVER_SECRET` | Vercel (server), **Sensitive** | Onlayn oyunlar üçün gizli açar (yuxarıda: *Onlayn oyunlar*) |
 
 Preview → TEST Supabase layihəsi, Production → əsas layihə.
 
@@ -65,6 +95,7 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
 - `supabase/migrations/` — **Supabase GitHub inteqrasiyası `main`-ə hər push-da bu qovluqdakı yeni faylları Production-a tətbiq edir.** Rollback və ya test datası buraya qoyulmur (test bunu yoxlayır).
   - `001_create_profiles.sql`, `003_profiles_hardening_PROD.sql` — tətbiq olunub.
   - `004_store.sql` — mağaza: məhsullar, sifarişlər, adminlər, funksiyalar və öz 3 oyunumuz.
+  - `005_game_rooms.sql` — onlayn otaqlar və şahmat, nərd, domino məhsulları.
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 
@@ -81,7 +112,10 @@ TEST bazasına qarşı təhlükəsizlik yoxlamaları (Production-da işləməkd�
 ```bash
 SB_URL=https://<test-ref>.supabase.co SB_KEY=<test publishable key> node scripts/db-security-check.mjs
 SB_URL=https://<test-ref>.supabase.co SB_KEY=<test publishable key> node scripts/store-security-check.mjs
+BASE=http://localhost:3000 SB_URL=https://<test-ref>.supabase.co SB_KEY=<test publishable key> node scripts/rooms-check.mjs
 ```
+
+`rooms-check.mjs` üç müvəqqəti hesabla hər oyunu onlayn oynayır və bazaya birbaşa hücum cəhdlərini yoxlayır; sonda test hesablarını silmək üçün SQL göstərir.
 
 ## Yerli işə salmaq
 
@@ -90,6 +124,8 @@ Vercel CLI olmadan, TEST bazası ilə:
 ```bash
 SUPABASE_URL=https://<test-ref>.supabase.co SUPABASE_ANON_KEY=<test key> npm run dev:local
 ```
+
+Onlayn oyunlar üçün `GAME_SERVER_SECRET=<TEST açarı>` da əlavə edin.
 
 Sonra http://localhost:3000 açın.
 

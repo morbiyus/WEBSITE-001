@@ -21,6 +21,23 @@ function ordersList(orders) {
       statusBadge(o.status)))));
 }
 
+const GAME_TITLES = { sahmat: 'Şahmat', nerd: 'Nərd', domino: 'Domino' };
+const ROOM_STATUS = { waiting: 'Rəqib gözlənilir', playing: 'Davam edir', finished: 'Bitib' };
+
+function gamesList(rooms) {
+  if (!rooms.length) {
+    return emptyState('Onlayn oyunun yoxdur', 'Şahmat, nərd və ya domino üçün otaq yarat və dostunu dəvət et.',
+      h('a', { class: 'btn btn-ghost', href: '#/oyna/sahmat' }, 'Şahmata başla'));
+  }
+  return h('ul', { class: 'game-list' }, rooms.map((r) => h('li', null,
+    h('a', { class: 'game-list-row', href: `#/oyna/${r.game}?otaq=${r.id}` },
+      cover(`/img/covers/${r.game}.svg`, '', { class: 'cover-thumb' }),
+      h('span', { class: 'order-row-main' },
+        h('span', { class: 'order-row-title' }, `${GAME_TITLES[r.game] || r.game}${r.opponent ? `: ${r.opponent} ilə` : ''}`),
+        h('span', { class: 'order-row-meta' }, `Otaq ${r.code}, ${formatDate(r.updatedAt)}`)),
+      h('span', { class: ['status', r.status === 'playing' ? 'status-confirmed' : r.status === 'finished' ? 'status-completed' : null] }, ROOM_STATUS[r.status] || r.status)))));
+}
+
 function accountForm(user) {
   const username = h('input', { id: 'acc-username', value: user.username || '', maxlength: '30', autocomplete: 'username', spellcheck: 'false', required: true, 'aria-describedby': 'acc-username-hint acc-username-error' });
   const display = h('input', { id: 'acc-display', value: user.displayName || '', maxlength: '60', autocomplete: 'nickname', 'aria-describedby': 'acc-display-hint' });
@@ -62,13 +79,16 @@ export async function profileView() {
   if (!user) return null;
 
   const orders = h('div', null, loading());
+  const games = h('div', null, loading());
+  const gamesSection = h('section', { class: 'profile-games', 'aria-labelledby': 'games-title' },
+    h('h2', { id: 'games-title' }, 'Onlayn oyunlarım'), games);
   const node = h('div', { class: 'page-profile container' },
     h('header', { class: 'profile-head' },
       h('h1', null, displayName(user)),
       h('p', { class: 'lead' }, user.email)),
     h('div', { class: 'profile-layout' },
       h('section', { class: 'profile-orders', 'aria-labelledby': 'orders-title' },
-        h('h2', { id: 'orders-title' }, 'Sifarişlərim'), orders),
+        h('h2', { id: 'orders-title' }, 'Sifarişlərim'), orders, gamesSection),
       h('aside', { class: 'profile-account', 'aria-labelledby': 'account-title' },
         h('h2', { id: 'account-title' }, 'Hesab məlumatları'),
         h('dl', { class: 'facts' },
@@ -85,5 +105,8 @@ export async function profileView() {
     }
   };
   fill();
+  get('/api/rooms?list=1')
+    .then((data) => games.replaceChildren(gamesList(data.rooms || [])))
+    .catch(() => gamesSection.remove()); // online play not available here
   return { node, title: 'Profil' };
 }

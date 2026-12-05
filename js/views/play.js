@@ -4,6 +4,12 @@ import { mountClicker } from '../games/clicker.js';
 import { mountMemory } from '../games/memory.js';
 import { notFoundView } from './notfound.js';
 
+// Board games load their rules engines only when opened.
+const table = (gameId, boardModule, factory) => async (root, ctx) => {
+  const [{ mountTable }, boards] = await Promise.all([import('../games/table/table.js'), boardModule()]);
+  return mountTable(root, { gameId, makeBoard: boards[factory], query: ctx.query });
+};
+
 const GAMES = {
   snake: {
     title: 'Snake', mount: mountSnake,
@@ -17,17 +23,40 @@ const GAMES = {
     title: 'Yaddaş', mount: mountMemory,
     help: 'Kartları iki-iki çevir və eyni fiqurları tap. Klaviaturada Tab və Enter ilə də oynamaq olar.',
   },
+  sahmat: {
+    title: 'Şahmat', board: true,
+    mount: table('sahmat', () => import('../games/table/chess-board.js'), 'createChessBoard'),
+    help: 'Fiquru seç, sonra işıqlanan xananı. Klaviaturada ox düymələri və Enter ilə də oynamaq olar.',
+  },
+  nerd: {
+    title: 'Nərd', board: true,
+    mount: table('nerd', () => import('../games/table/nard-board.js'), 'createNardBoard'),
+    help: 'Daşı seç, sonra işıqlanan nöqtəni. Bütün zərləri işlət və gedişi təsdiqlə. Bütün daşlarını evdən birinci çıxaran qazanır.',
+  },
+  domino: {
+    title: 'Domino', board: true,
+    mount: table('domino', () => import('../games/table/domino-board.js'), 'createDominoBoard'),
+    help: 'Uyğun daşı masadakı uclardan birinə qoy. Uyğun daş yoxdursa, bazardan götür. 101 xala birinci çatan qazanır.',
+  },
 };
 
-export async function playView({ params }) {
+export async function playView({ params, query }) {
   const game = GAMES[params[0]];
   if (!game) return notFoundView({ message: 'Belə oyun yoxdur.' });
-  const stage = h('div', { class: ['game', `game-${params[0]}`] });
-  const node = h('div', { class: 'page-play container' },
+  const stage = h('div', { class: ['game', `game-${params[0]}`, game.board && 'game-table'] });
+  const node = h('div', { class: ['page-play container', game.board && 'page-table'] },
     h('nav', { class: 'breadcrumbs', 'aria-label': 'Yol' },
       h('a', { href: '#/oyunlar' }, 'Pulsuz oyunlar'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, game.title)),
     h('header', { class: 'play-head' }, h('h1', null, game.title), h('p', { class: 'lead' }, game.help)),
     stage);
-  const cleanup = game.mount(stage);
+  let cleanup;
+  try {
+    cleanup = await game.mount(stage, { query });
+  } catch (err) {
+    console.error(err);
+    stage.replaceChildren(h('div', { class: 'empty empty-error', role: 'alert' },
+      h('h3', null, 'Oyun yüklənmədi'),
+      h('p', null, 'Səhifəni yeniləyin. Problem davam edərsə, başqa brauzerdə yoxlayın.')));
+  }
   return { node, title: game.title, cleanup };
 }

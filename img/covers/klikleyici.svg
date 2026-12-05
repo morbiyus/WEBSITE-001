@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Klikləyici oyununun üz qabığı">
 <rect width="600" height="800" fill="#000"/>
-<circle cx="330" cy="430" r="250" fill="#141416"/>
-<circle cx="330" cy="430" r="205" fill="#FFD200"/>
+<circle cx="330" cy="430" r="250" fill="#0D0B09"/>
+<circle cx="330" cy="430" r="205" fill="#D4AF37"/>
 <circle cx="330" cy="430" r="160" fill="#000"/>
-<circle cx="330" cy="430" r="118" fill="#FFD200"/>
+<circle cx="330" cy="430" r="118" fill="#D4AF37"/>
 <circle cx="330" cy="430" r="76" fill="#000"/>
-<circle cx="330" cy="430" r="36" fill="#FFD200"/>
-<path d="M40 430H620M330 100V760" stroke="#fff" stroke-width="3" opacity=".9"/>
-<g transform="translate(338 418) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#fff"/><rect x="-3" y="-14" width="6" height="28" fill="#fff"/></g>
-<g transform="translate(308 448) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#fff"/><rect x="-3" y="-14" width="6" height="28" fill="#fff"/></g>
-<g transform="translate(425 370) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#fff"/><rect x="-3" y="-14" width="6" height="28" fill="#fff"/></g>
-<g transform="translate(200 530) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#fff"/><rect x="-3" y="-14" width="6" height="28" fill="#fff"/></g>
+<circle cx="330" cy="430" r="36" fill="#D4AF37"/>
+<path d="M40 430H620M330 100V760" stroke="#F3EBDC" stroke-width="3" opacity=".9"/>
+<g transform="translate(338 418) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#F3EBDC"/><rect x="-3" y="-14" width="6" height="28" fill="#F3EBDC"/></g>
+<g transform="translate(308 448) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#F3EBDC"/><rect x="-3" y="-14" width="6" height="28" fill="#F3EBDC"/></g>
+<g transform="translate(425 370) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#F3EBDC"/><rect x="-3" y="-14" width="6" height="28" fill="#F3EBDC"/></g>
+<g transform="translate(200 530) rotate(45)"><rect x="-14" y="-3" width="28" height="6" fill="#F3EBDC"/><rect x="-3" y="-14" width="6" height="28" fill="#F3EBDC"/></g>
 </svg>

@@ -9,7 +9,7 @@ const USERNAME = /^[a-zA-Z0-9_]{3,30}$/;
 /** Only internal routes are allowed as a return target. */
 function returnTo(query, fallback = '/profil') {
   const target = query.get('geri') || '';
-  return /^\/[a-z0-9/_-]*$/i.test(target) && !target.startsWith('//') ? target : fallback;
+  return /^\/[a-z0-9/_-]*(\?[a-z0-9=&_-]*)?$/i.test(target) && !target.startsWith('//') ? target : fallback;
 }
 
 function field({ id, label, type = 'text', autocomplete, hint, attrs = {} }) {
