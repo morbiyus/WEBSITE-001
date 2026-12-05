@@ -156,3 +156,24 @@ test('the eagle mark is identical in the UI, /img/eagle.svg and the favicon', as
   assert.ok(file.includes(`d="${EAGLE_PATH}"`), 'img/eagle.svg uses the same path');
   assert.ok(read('favicon.svg').includes(`d="${EAGLE_PATH}"`), 'favicon uses the same path');
 });
+
+test('every cover image referenced by a migration exists', () => {
+  const files = readdirSync(root + 'supabase/migrations').filter((f) => f.endsWith('.sql'));
+  for (const f of files) {
+    for (const [, path] of read(`supabase/migrations/${f}`).matchAll(/'(\/img\/[a-z0-9/_-]+\.svg)'/g)) {
+      assert.ok(existsSync(root + path.slice(1)), `${f}: ${path} is missing`);
+    }
+  }
+});
+
+test('migration 005 keeps rooms closed to direct API access and gates every function', () => {
+  const sql = read('supabase/migrations/005_game_rooms.sql');
+  assert.ok(/revoke all on table public\.game_rooms from anon, authenticated/i.test(sql));
+  assert.ok(!/grant\s+[^;]*on\s+table\s+public\.game_rooms/i.test(sql), 'no table grants');
+  assert.ok(/revoke all on schema private from public, anon, authenticated/i.test(sql));
+  for (const [, name, body] of sql.matchAll(/create or replace function (public\.game_room_\w+)\(([\s\S]*?)\$\$;/gi)) {
+    assert.match(body, /perform private\.require_game_secret\(p_secret\)/, `${name} checks the server secret`);
+    assert.match(body, /set search_path = ''/, `${name} pins search_path`);
+  }
+  assert.ok(!/[0-9a-f]{64}/i.test(sql), 'no secret hash in the migration');
+});

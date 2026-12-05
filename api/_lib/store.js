@@ -33,6 +33,15 @@ export const STORE_ERRORS = {
   INVALID_PRODUCT: [400, 'Məhsul məlumatlarında səhv var. Xanaları yoxlayın.'],
   SLUG_TAKEN: [409, 'Bu ünvan (slug) artıq istifadə olunur.'],
   INVALID_REQUEST: [400, 'Sorğu düzgün deyil.'],
+  ROOM_NOT_FOUND: [404, 'Otaq tapılmadı. Kodu yoxlayın.'],
+  ROOM_FULL: [409, 'Bu otaqda artıq iki oyunçu var.'],
+  TOO_MANY_ROOMS: [409, 'Çox sayda açıq otağınız var. Köhnə oyunları bitirin.'],
+  VERSION_CONFLICT: [409, 'Rəqib artıq gediş edib. Lövhə yeniləndi.'],
+  INVALID_MOVE: [400, 'Bu gediş qaydalara uyğun deyil.'],
+  NOT_YOUR_TURN: [409, 'Hələ sizin növbəniz deyil.'],
+  GAME_NOT_ACTIVE: [409, 'Bu oyun hazırda aktiv deyil.'],
+  CLAIM_TOO_EARLY: [409, 'Rəqibə gediş üçün daha çox vaxt verilir.'],
+  ONLINE_UNAVAILABLE: [503, 'Onlayn oyunlar müvəqqəti əlçatan deyil.'],
 };
 
 export function storeError(code) {
@@ -58,6 +67,10 @@ export function upstreamError(result, context) {
 
   if (result.status === 401 || pgCode === 'PGRST301' || pgCode === 'PGRST303') {
     return storeError('SESSION_EXPIRED');
+  }
+  if (pgCode === 'P0001' && message === 'SERVER_SECRET') {
+    console.error(`[${context}] game server secret rejected by the database (GAME_SERVER_SECRET mismatch)`);
+    return storeError('ONLINE_UNAVAILABLE');
   }
   if (pgCode === 'P0001' && STORE_ERRORS[message]) return storeError(message);
   if (pgCode === '23505' && message.includes('profiles_username_unique')) return storeError('USERNAME_TAKEN');
