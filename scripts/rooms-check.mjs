@@ -117,7 +117,8 @@ r = await mover.rooms({ action: 'move', id: nr.id, version: nr.version, move: { 
 check('nərd: full legal turn accepted, next player gets dice', r.status === 200 && r.data.room.turn !== nr.turn && r.data.room.state.dice.length >= 2, r.data?.code || r.data?.room?.state?.dice);
 
 // ---------- domino ----------
-r = await A.rooms({ action: 'create', game: 'domino' });
+r = await A.rooms({ action: 'create', game: 'domino', variant: 'telefon' });
+check('domino: Telefon rule set chosen at create', r.data?.room?.state?.variant === 'telefon' && r.data.room.state.target === 365, r.data?.room?.state?.variant);
 const droom = r.data.room;
 r = await B.rooms({ action: 'join', code: droom.code });
 const dB = r.data.room;
@@ -129,8 +130,9 @@ check('domino: no hands or boneyard in the response', !/"hands"|"boneyard"/.test
 check('domino: opponent tiles never sent', dB.state.hand.every((t) => !dA.state.hand.includes(t)) && !dB.state.hand.some((t) => json.includes(`"${t}"`)));
 const dTurn = dA.state.turn === 0 ? A : B;
 const dView = dA.state.turn === 0 ? dA : dB;
-r = await dTurn.rooms({ action: 'move', id: droom.id, version: dA.version, move: { type: 'play', tile: dView.state.hand[0], side: 'left' } });
-check('domino: leader plays a tile', r.status === 200 && r.data.room.state.chain.length === 1, r.data?.code);
+check('domino: the opening tile is shown only to its holder', Boolean(dView.state.lead) && (dA.state.turn === 0 ? dB : dA).state.lead === null);
+r = await dTurn.rooms({ action: 'move', id: droom.id, version: dA.version, move: { type: 'play', tile: dView.state.lead || dView.state.hand[0], side: 'left' } });
+check('domino: leader opens with the required tile (a double becomes the Telefon house)', r.status === 200 && (r.data.room.state.chain.length === 1 || Boolean(r.data.room.state.house)), r.data?.code);
 
 // ---------- direct attacks on Supabase (bypassing the API) ----------
 const tok = A.token;

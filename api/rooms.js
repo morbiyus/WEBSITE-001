@@ -3,7 +3,8 @@
  *
  * GET  /api/rooms?id=<uuid>[&v=<version>]   → room view, or { changed: false } if v is current
  * GET  /api/rooms?list=1                    → { rooms: [...] } my recent rooms
- * POST /api/rooms { action: 'create', game }               → room view (host = player 0)
+ * POST /api/rooms { action: 'create', game[, variant] }    → room view (host = player 0);
+ *                                                            domino variant: '101' | 'telefon'
  * POST /api/rooms { action: 'join', code }                 → room view (guest = player 1)
  * POST /api/rooms { action: 'move', id, version, move }    → room view
  * POST /api/rooms { action: 'resign' | 'claim' | 'rematch', id, version }
@@ -100,7 +101,8 @@ async function handlePost(req, res, token, userId) {
     const game = GAMES[body.game];
     if (!game) throw storeError('INVALID_REQUEST');
     for (let attempt = 0; attempt < 5; attempt++) {
-      const result = await rpc('game_room_create', { p_secret: secret(), p_game: body.game, p_code: newCode(), p_state: game.create(rng) }, token);
+      const state = game.create(rng, { variant: typeof body.variant === 'string' ? body.variant : undefined });
+      const result = await rpc('game_room_create', { p_secret: secret(), p_game: body.game, p_code: newCode(), p_state: state }, token);
       if (result.ok && result.data) return sendJson(res, 201, { success: true, room: view(result.data, userId) });
       if (result.data && result.data.code === '23505') continue; // code collision: try another
       throw upstreamError(result, 'rooms');
@@ -126,7 +128,7 @@ async function handlePost(req, res, token, userId) {
 
   if (body.action === 'rematch') {
     if (room.status !== 'finished') throw storeError('GAME_NOT_ACTIVE');
-    const saved = await save(room, token, game.create(rng), null);
+    const saved = await save(room, token, game.create(rng, game.options ? game.options(room.state) : {}), null);
     return sendJson(res, 200, { success: true, room: view(saved, userId) });
   }
 

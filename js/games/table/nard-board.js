@@ -9,6 +9,12 @@ const LEFT = 16; const BAR_X = 316; const BAR_W = 40; const RIGHT_X = 356; const
 const TRAY_X = 672; const TRAY_W = 68;
 const TOP = 16; const BOTTOM = 504; const MID = 260; const TRI_H = 205; const R = 21;
 const COLORS = ['ağ', 'qara'];
+// Opening position (positive = white / player 0, negative = black / player 1).
+const START = [-2, 0, 0, 0, 0, 5, 0, 3, 0, 0, 0, -5, 5, 0, 0, 0, -3, 0, -5, 0, 0, 0, 0, 2];
+const motionOK = () => typeof Element.prototype.animate === 'function'
+  && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isOpening = (v) => !v.last && v.bar.every((x) => x === 0) && v.off.every((x) => x === 0)
+  && v.points.every((x, i) => x === START[i]);
 
 function geom(d) {
   if (d <= 5) return { cx: EDGE - d * 50 - 25, base: BOTTOM, dir: -1 };
@@ -38,6 +44,7 @@ export function createNardBoard({ onMove }) {
   let pending = [];
   let selected = null;  // 'bar' | point index
   let focusKey = null;
+  let introShown = false;
 
   const toDisplay = (i) => (ctx.you === 0 ? i : 23 - i);
 
@@ -185,7 +192,7 @@ export function createNardBoard({ onMove }) {
         const at = left.indexOf(v);
         const used = at === -1;
         if (!used) left.splice(at, 1);
-        nodes.push(dieGroup(v, x0 + k * (size + 10), MID - size / 2, size, used));
+        nodes.push(s('g', { class: 'die-wrap' }, dieGroup(v, x0 + k * (size + 10), MID - size / 2, size, used)));
       });
     }
     svg.replaceChildren(...nodes);
@@ -197,6 +204,35 @@ export function createNardBoard({ onMove }) {
     focusables.forEach((n) => { n.tabIndex = n.dataset.key === (first ?? focusables[0]?.dataset.key) ? 0 : -1; });
 
     renderSide();
+  }
+
+  /** The checkers are stirred in a heap in the middle, then fly to their points; the dice roll in last. */
+  function intro() {
+    if (!motionOK()) return null;
+    svg.classList.add('is-intro');
+    const heap = { x: (LEFT + EDGE) / 2, y: MID };
+    const rand = (n) => (Math.random() - 0.5) * n;
+    const checkers = [...svg.querySelectorAll('.pt .ck')];
+    const jobs = checkers.map((g, i) => {
+      const c = g.querySelector('circle');
+      const cx = Number(c.getAttribute('cx'));
+      const cy = Number(c.getAttribute('cy'));
+      const at = (x, y) => `translate(${(heap.x + x - cx).toFixed(1)}px, ${(heap.y + y - cy).toFixed(1)}px)`;
+      return g.animate([
+        { transform: at(rand(60), rand(40)), opacity: 0 },
+        { transform: at(rand(150), rand(110)), opacity: 1, offset: 0.18 },
+        { transform: at(rand(150), rand(110)), offset: 0.34 },
+        { transform: at(rand(150), rand(110)), offset: 0.5 },
+        { transform: at(rand(90), rand(70)), offset: 0.62 },
+        { transform: 'translate(0px, 0px)', offset: 1 },
+      ], { duration: 2000, delay: i * 16, easing: 'cubic-bezier(0.5, 0, 0.15, 1)', fill: 'backwards' }).finished.catch(() => {});
+    });
+    const dice = [...svg.querySelectorAll('.die-wrap')].map((d, k) => d.animate([
+      { transform: 'translate(-70px, -150px) rotate(-340deg) scale(0.3)', opacity: 0 },
+      { transform: 'translate(0px, 10px) rotate(14deg) scale(1.06)', opacity: 1, offset: 0.7 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 800, delay: 2300 + k * 140, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' }).finished.catch(() => {}));
+    return Promise.all([...jobs, ...dice]).then(() => svg.classList.remove('is-intro'));
   }
 
   svg.addEventListener('keydown', (e) => {
@@ -257,6 +293,16 @@ export function createNardBoard({ onMove }) {
       pending = [];
       selected = null;
       paint();
+      // A new game opens with the checkers mixed in a heap, then set out.
+      if (isOpening(v)) {
+        if (!introShown) {
+          introShown = true;
+          return intro();
+        }
+      } else {
+        introShown = false;
+      }
+      return null;
     },
   };
 }
