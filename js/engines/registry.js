@@ -1,0 +1,97 @@
+// VAZEDGAME — one interface over the three board games, used by the online
+// room API (server-authoritative) and by the browser.
+//
+//   create(rng)                → full state (may contain hidden information)
+//   view(state, p)             → what player p (0 = host, 1 = guest) may see
+//   turn(state)                → index of the player to move, or null when over
+//   apply(state, p, move, rng) → new state, or null if the move is illegal
+//   outcome(state)             → null | { winner: 0|1|null, reason, points }
+//
+// `rng` returns a float in [0, 1); the server passes a crypto-backed one.
+import * as chess from './chess.js';
+import * as nard from './nard.js';
+import * as domino from './domino.js';
+
+const dieFrom = (rng) => () => [1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6)];
+
+const chessGame = {
+  title: 'Şahmat',
+  create() {
+    const s = chess.newGame();
+    return { ...chess.serialize(s, []), lastMove: null };
+  },
+  view(state) {
+    return { fen: state.fen, moves: state.moves, lastMove: state.lastMove, resigned: state.resigned ?? null };
+  },
+  turn(state) {
+    if (state.resigned !== undefined && state.resigned !== null) return null;
+    const s = chess.deserialize(state);
+    return chess.status(s).over ? null : (s.turn === 'w' ? 0 : 1);
+  },
+  apply(state, p, move) {
+    if (!move || move.type !== 'move') return null;
+    const s = chess.deserialize(state);
+    if ((s.turn === 'w' ? 0 : 1) !== p || chess.status(s).over) return null;
+    const r = chess.playUci(s, move.uci);
+    if (!r) return null;
+    return { ...chess.serialize(r.state, [...state.moves, r.san]), lastMove: move.uci };
+  },
+  outcome(state) {
+    const st = chess.status(chess.deserialize(state));
+    if (!st.over) return null;
+    return { winner: st.winner === 'w' ? 0 : st.winner === 'b' ? 1 : null, reason: st.reason, points: 1 };
+  },
+};
+
+const nardGame = {
+  title: 'Nərd',
+  create(rng) {
+    return nard.serialize(nard.newGame(dieFrom(rng)));
+  },
+  view(state) {
+    return { ...nard.serialize(nard.deserialize(state)), last: state.last || null };
+  },
+  turn(state) {
+    return state.winner === null ? state.turn : null;
+  },
+  apply(state, p, move, rng) {
+    if (!move || move.type !== 'turn' || state.winner !== null || state.turn !== p) return null;
+    const next = nard.playTurn(nard.deserialize(state), move.moves, dieFrom(rng));
+    if (!next) return null;
+    // Remember the turn just played (already checked against the legal moves)
+    // so the other player can see what changed.
+    const last = { player: p, moves: move.moves.map((m) => ({ from: m.from, to: m.to, die: m.die })) };
+    return { ...nard.serialize(next), last };
+  },
+  outcome(state) {
+    if (state.winner === null) return null;
+    return { winner: state.winner, reason: state.result, points: state.result === 'mars' ? 2 : 1 };
+  },
+};
+
+const dominoGame = {
+  title: 'Domino',
+  create(rng) {
+    return domino.serialize(domino.newGame(rng));
+  },
+  view(state, p) {
+    return domino.viewFor(state, p);
+  },
+  turn(state) {
+    if (state.winner !== null) return null;
+    return state.roundResult ? 'either' : state.turn;
+  },
+  apply(state, p, move, rng) {
+    if (!move) return null;
+    if (move.type === 'next-round') return domino.nextRound(state, rng);
+    const next = domino.play(domino.deserialize(state), p, move);
+    return next ? domino.serialize(next) : null;
+  },
+  outcome(state) {
+    if (state.winner === null) return null;
+    return { winner: state.winner, reason: 'score', points: 1 };
+  },
+};
+
+export const GAMES = { sahmat: chessGame, nerd: nardGame, domino: dominoGame };
+export const GAME_IDS = Object.keys(GAMES);
