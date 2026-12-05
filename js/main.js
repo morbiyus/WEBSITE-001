@@ -2,6 +2,7 @@
 import { route, start } from './lib/router.js';
 import { restoreSession } from './lib/session.js';
 import { mountHeader, mountFooter } from './ui/layout.js';
+import { ensureDefs } from './ui/defs.js';
 import { homeView } from './views/home.js';
 import { catalogView } from './views/catalog.js';
 import { productView } from './views/product.js';
@@ -27,6 +28,7 @@ route(/^\/nece-isleyir$/, howItWorksView);
 route(/^\/mexfilik$/, privacyView);
 route(null, () => notFoundView());
 
+ensureDefs();
 mountHeader(document.getElementById('site-header'));
 mountFooter(document.getElementById('site-footer'));
 restoreSession();

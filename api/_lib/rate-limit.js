@@ -76,4 +76,6 @@ export const LIMITS = {
   STORE_PER_IP: { limit: 300, windowMs: 5 * 60 * 1000 },
   ORDER_CREATE_PER_IP: { limit: 20, windowMs: 60 * 60 * 1000 },
   PROFILE_PER_IP: { limit: 30, windowMs: 60 * 60 * 1000 },
+  ROOMS_PER_IP: { limit: 600, windowMs: 5 * 60 * 1000 },
+  ROOM_CREATE_PER_IP: { limit: 30, windowMs: 60 * 60 * 1000 },
 };

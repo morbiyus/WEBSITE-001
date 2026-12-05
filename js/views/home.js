@@ -1,8 +1,18 @@
 import { h, eagle } from '../lib/dom.js';
+import { tilt } from '../ui/tilt.js';
 import { loadProducts } from '../lib/catalog.js';
 import { productCard, cover, emptyState, errorState, loading } from '../ui/components.js';
 
-function hero() {
+/** The eagle in 3D: stacked layers give it depth, the pointer turns it. */
+function eagle3d() {
+  const layers = Array.from({ length: 8 }, () => eagle({ class: 'eagle-layer eagle-depth' }));
+  const body = h('div', { class: 'eagle-3d' }, layers, eagle({ class: 'eagle-layer eagle-face' }), h('span', { class: 'eagle-sheen', 'aria-hidden': 'true' }));
+  return body;
+}
+
+function hero(cleanups) {
+  const mark = h('div', { class: 'hero-mark' }, eagle3d());
+  cleanups.push(tilt(mark, mark.firstChild, { max: 16, baseX: 6, baseY: -14 }));
   return h('section', { class: 'hero', 'aria-labelledby': 'hero-title' },
     h('div', { class: 'hero-inner container' },
       h('div', { class: 'hero-copy' },
@@ -13,7 +23,30 @@ function hero() {
         h('div', { class: 'hero-actions' },
           h('a', { class: 'btn btn-primary btn-large', href: '#/katalog' }, 'Kataloqa bax'),
           h('a', { class: 'btn btn-ghost btn-large', href: '#/oyunlar' }, 'Pulsuz oyna'))),
-      h('div', { class: 'hero-mark' }, eagle({ class: 'hero-eagle' }))));
+      mark));
+}
+
+const TABLE_GAMES = [
+  ['sahmat', 'Şahmat', 'Klassik qaydalar, üç çətinlik səviyyəsi.'],
+  ['nerd', 'Nərd', 'Qısa nərd: zər at, daşları evə gətir.'],
+  ['domino', 'Domino', 'Altılıq domino, 101 xala qədər.'],
+];
+
+function tableGamesSection(cleanups) {
+  const cards = TABLE_GAMES.map(([slug, title, text]) => {
+    const card = h('a', { class: 'tg-card', href: `#/oyna/${slug}` },
+      cover(`/img/covers/${slug}.svg`, ''),
+      h('div', { class: 'tg-body' },
+        h('h3', { class: 'tg-title' }, title),
+        h('p', { class: 'tg-text' }, text),
+        h('p', { class: 'tg-modes' }, 'Kompüterə qarşı və ya dostunla onlayn')));
+    cleanups.push(tilt(card, card, { max: 7 }));
+    return card;
+  });
+  return h('section', { class: 'section container', 'aria-labelledby': 'table-title' },
+    h('div', { class: 'section-head' },
+      h('div', { class: 'section-seal' }, eagle(), h('h2', { id: 'table-title' }, 'Masa oyunları'))),
+    h('div', { class: 'table-games' }, cards));
 }
 
 function sectionHead(title, linkHref, linkText) {
@@ -36,10 +69,11 @@ function storeSection(products) {
 }
 
 function gamesSection(products) {
-  const games = products.filter((p) => p.kind === 'browser');
+  const tableSlugs = TABLE_GAMES.map(([slug]) => slug);
+  const games = products.filter((p) => p.kind === 'browser' && !tableSlugs.includes(p.slug));
   if (!games.length) return null;
   return h('section', { class: 'section container', 'aria-labelledby': 'games-title' },
-    sectionHead('Pulsuz oyna', '#/oyunlar', 'Bütün oyunlar'),
+    sectionHead('Sürətli oyunlar', '#/oyunlar', 'Bütün oyunlar'),
     h('ul', { class: 'game-rows' }, games.map((g) => h('li', { class: 'game-row' },
       h('a', { class: 'game-row-media', href: `#/oyna/${g.slug}`, tabindex: '-1', 'aria-hidden': 'true' }, cover(g.coverUrl, '')),
       h('div', { class: 'game-row-body' },
@@ -60,9 +94,10 @@ function stepsSection() {
 }
 
 export async function homeView() {
+  const cleanups = [];
   const steps = stepsSection();
   const content = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()), steps);
-  const node = h('div', { class: 'page-home' }, hero(), content);
+  const node = h('div', { class: 'page-home' }, hero(cleanups), tableGamesSection(cleanups), content);
 
   const fill = async () => {
     try {
@@ -73,5 +108,5 @@ export async function homeView() {
     }
   };
   fill();
-  return { node };
+  return { node, cleanup: () => cleanups.forEach((fn) => fn()) };
 }
