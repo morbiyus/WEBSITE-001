@@ -128,22 +128,52 @@ test('nərd AI plays only legal turns and beats random play', () => {
 
 // ---------- domino ----------
 
-test('domino: deal, hidden information and move validation', () => {
+test('domino: deal, hidden information, validation and picking from the bazar', () => {
   const s = domino.newGame(seeded(7));
+  assert.equal(s.variant, '101');
   assert.equal(new Set([...s.hands[0], ...s.hands[1], ...s.boneyard]).size, 28);
   const v = domino.viewFor(s, 0);
   assert.ok(!('hands' in v) && !('boneyard' in v));
   assert.equal(v.opponentCount, 7);
+  assert.equal(v.boneyardCount, 14);
   assert.equal(domino.play(s, 1 - s.turn, { type: 'play', tile: s.hands[1 - s.turn][0], side: 'left' }), null);
-  assert.equal(domino.play(s, s.turn, { type: 'draw' }), null, 'cannot draw while holding a playable tile');
+  assert.equal(domino.play(s, s.turn, { type: 'draw', index: 0 }), null, 'cannot draw while holding a playable tile');
+
+  // Nothing fits: the player chooses which face-down tile to take.
+  const stuck = { ...s, lead: null, turn: 0, hands: [['0-1', '0-2'], ['6-6']], chain: [{ tile: '5-5', l: 5, r: 5 }], boneyard: ['3-4', '1-1', '2-3'] };
+  assert.equal(domino.play(stuck, 0, { type: 'draw', index: 3 }), null, 'index out of range');
+  assert.equal(domino.play(stuck, 0, { type: 'draw', index: 1.5 }), null);
+  const drew = domino.play(stuck, 0, { type: 'draw', index: 1 });
+  assert.ok(drew.hands[0].includes('1-1'));
+  assert.deepEqual(drew.boneyard, ['3-4', '2-3']);
+  assert.equal(drew.turn, 0, 'still your turn after drawing');
 });
 
-test('domino: blocked round and a full match to 101', () => {
-  let b = { ...domino.newGame(seeded(1)), hands: [['0-1'], ['5-6']], boneyard: [], chain: [{ tile: '3-3', l: 3, r: 3 }], turn: 0, passes: 0, scores: [0, 0] };
-  b = domino.play(b, 0, { type: 'pass' });
-  b = domino.play(b, 1, { type: 'pass' });
-  assert.equal(b.roundResult.winner, 0);
-  assert.equal(b.scores[0], 11);
+test('domino 101: opening double, the loser writes, 13 to open, lone 0-0 is 25, 101 loses', () => {
+  const s = domino.deal(seeded(1));
+  const lowest = [1, 2, 3, 4, 5, 6, 0].map((d) => `${d}-${d}`).find((t) => s.hands[0].includes(t) || s.hands[1].includes(t));
+  assert.equal(s.lead, lowest, 'lowest double (1-1 first) opens the match');
+  assert.ok(s.hands[s.turn].includes(lowest));
+  assert.deepEqual(domino.legalMoves(s).map((m) => m.tile), [lowest], 'only the opening double may be played');
+
+  const base = { ...s, lead: null, boneyard: [], chain: [{ tile: '3-3', l: 3, r: 3 }], passes: 0 };
+  // Player 0 dominoes; player 1 holds 9 pips: below 13, so nothing is written yet.
+  let r = domino.play({ ...base, turn: 0, hands: [['3-4'], ['4-5']], scores: [0, 0] }, 0, { type: 'play', tile: '3-4', side: 'right' });
+  assert.deepEqual([r.roundResult.winner, r.roundResult.loser, r.roundResult.points, r.scores[1]], [0, 1, 0, 0]);
+  // Once the score is open, small amounts count.
+  r = domino.play({ ...base, turn: 0, hands: [['3-4'], ['4-5']], scores: [0, 20] }, 0, { type: 'play', tile: '3-4', side: 'right' });
+  assert.equal(r.scores[1], 29);
+  // A lone 0-0 is worth 25.
+  r = domino.play({ ...base, turn: 0, hands: [['3-4'], ['0-0']], scores: [0, 0] }, 0, { type: 'play', tile: '3-4', side: 'right' });
+  assert.equal(r.scores[1], 25);
+  // Reaching 101 loses the match.
+  r = domino.play({ ...base, turn: 0, hands: [['3-4'], ['5-6', '6-6']], scores: [40, 80] }, 0, { type: 'play', tile: '3-4', side: 'right' });
+  assert.equal(r.scores[1], 103);
+  assert.equal(r.winner, 0);
+  // Fish: the heavier hand writes its pips.
+  let f = { ...base, turn: 0, hands: [['0-1'], ['5-6']], scores: [0, 0] };
+  f = domino.play(domino.play(f, 0, { type: 'pass' }), 1, { type: 'pass' });
+  assert.deepEqual([f.roundResult.winner, f.roundResult.reason, f.scores[1]], [0, 'blocked', 0], '11 < 13, not written');
 
   let g = domino.newGame(seeded(3));
   for (let i = 0; g.winner === null && i < 5000; i++) {
@@ -152,7 +182,59 @@ test('domino: blocked round and a full match to 101', () => {
     assert.ok(n);
     g = n;
   }
-  assert.ok(g.winner !== null && Math.max(...g.scores) >= domino.TARGET);
+  assert.ok(g.winner !== null && g.scores[1 - g.winner] >= 101 && g.scores[g.winner] < 101);
+});
+
+test('domino Telefon: the house, four ways, multiples of five and the race to 365', () => {
+  const s = domino.newGame(seeded(4), 'telefon');
+  assert.equal(s.variant, 'telefon');
+  const first = [0, 6, 5, 4, 3, 2, 1].map((d) => `${d}-${d}`).find((t) => s.hands[0].includes(t) || s.hands[1].includes(t));
+  assert.equal(s.lead, first, '0-0 first, then 6-6 down');
+
+  // A double on an empty table becomes the house and scores both halves.
+  const t0 = { ...s, lead: null, turn: 0, hands: [['5-5', '0-1', '2-6'], ['5-0', '1-6', '4-4']], boneyard: [], chain: [], house: null, arms: null, scores: [0, 0] };
+  let t = domino.play(t0, 0, { type: 'play', tile: '5-5', side: 'any' });
+  assert.deepEqual(t.house, { tile: '5-5', h: 5 });
+  assert.deepEqual([t.scores[0], t.lastScore], [10, { player: 0, points: 10 }]);
+  assert.deepEqual(domino.placements(t, '5-0'), ['left'], 'mirror sides offered once');
+  assert.ok(!domino.openEnds(t).some((e) => e.side === 'up'), 'up/down closed until both sides are covered');
+  t = domino.play(t, 1, { type: 'play', tile: '5-0', side: 'left' });
+  assert.equal(domino.endsSum(t), 0 + 10, 'open side of the house still counts double');
+  assert.deepEqual([t.scores[1], t.lastScore.points], [10, 10]);
+  t = { ...t, turn: 1, hands: [t.hands[0], ['5-4', '4-4']] };
+  t = domino.play(t, 1, { type: 'play', tile: '5-4', side: 'right' });
+  assert.ok(domino.openEnds(t).some((e) => e.side === 'up' && e.value === 5), 'the house opens up and down');
+  assert.equal(domino.endsSum(t), 0 + 4);
+
+  // The first double played onto a line turns the line into an arm.
+  const line = { ...t0, chain: [{ tile: '2-5', l: 2, r: 5 }], hands: [['5-5'], ['1-1']] };
+  const h = domino.play(line, 0, { type: 'play', tile: '5-5', side: 'right' });
+  assert.deepEqual(h.house, { tile: '5-5', h: 5 });
+  assert.deepEqual(h.arms.left, [{ tile: '2-5', a: 5, b: 2 }]);
+  assert.equal(domino.endsSum(h), 2 + 10);
+
+  // Round end: the winner adds the opponent's pips rounded down to five.
+  const end = { ...t0, chain: [{ tile: '2-3', l: 2, r: 3 }], hands: [['3-4'], ['6-6', '1-2']], scores: [0, 0] };
+  const e = domino.play(end, 0, { type: 'play', tile: '3-4', side: 'right' });
+  assert.deepEqual([e.roundResult.winner, e.roundResult.raw, e.roundResult.points, e.scores[0]], [0, 15, 15, 15]);
+
+  let g = domino.newGame(seeded(9), 'telefon');
+  for (let i = 0; g.winner === null && i < 20000; i++) {
+    if (g.roundResult) { g = domino.nextRound(g, seeded(i)); continue; }
+    const n = domino.play(g, g.turn, dominoAi.chooseMove(g, g.turn, dominoAi.LEVELS.medium));
+    assert.ok(n);
+    g = n;
+  }
+  assert.ok(g.winner !== null && g.scores[g.winner] >= 365);
+});
+
+test('domino: states saved before the rule sets still load and play', () => {
+  const old = domino.newGame(seeded(2));
+  delete old.variant; delete old.house; delete old.arms; delete old.lead; delete old.lastScore; delete old.starter;
+  const s = domino.deserialize(old);
+  assert.equal(s.variant, '101');
+  assert.ok(domino.legalMoves(s).length > 0);
+  assert.equal(domino.viewFor(old, 0).variant, '101');
 });
 
 // ---------- registry (what the online rooms use) ----------

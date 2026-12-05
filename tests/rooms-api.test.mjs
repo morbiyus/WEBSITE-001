@@ -188,3 +188,23 @@ test('rooms: my rooms list', async () => {
   assert.equal(res.statusCode, 200);
   assert.deepEqual(res.body.rooms[0], { id: ROOM_ID, code: 'ABC234', game: 'nerd', status: 'playing', updatedAt: '2026-12-05T10:00:00Z', isHost: true, opponent: 'Qonaq' });
 });
+
+test('rooms: domino rule set is chosen at create and kept for a rematch; unknown sets fall back to 101', async () => {
+  let created = null;
+  const saves = [];
+  fetchMock = mockFetch({
+    'POST /rest/v1/rpc/game_room_create': ({ body }) => { created = body.p_state; return { status: 200, body: { ...roomRow('domino'), status: 'waiting', guest_id: null, state: body.p_state } }; },
+    'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: { ...roomRow('domino'), state: created, status: 'finished', result: { winner: 0 } } }),
+    'POST /rest/v1/rpc/game_room_save': ({ body }) => { saves.push(body); return { status: 200, body: { ...roomRow('domino'), state: body.p_state, version: 4 } }; },
+  });
+  const res = await run(rooms, { body: { action: 'create', game: 'domino', variant: 'telefon' }, cookie: hostCookie });
+  assert.equal(res.statusCode, 201);
+  assert.equal(created.variant, 'telefon');
+  assert.equal(res.body.room.state.variant, 'telefon');
+  assert.equal(res.body.room.state.target, 365);
+  const again = await run(rooms, { body: { action: 'rematch', id: ROOM_ID, version: 3 }, cookie: guestCookie });
+  assert.equal(again.statusCode, 200);
+  assert.equal(saves[0].p_state.variant, 'telefon', 'rematch keeps the rule set');
+  await run(rooms, { body: { action: 'create', game: 'domino', variant: 'poker' }, cookie: hostCookie });
+  assert.equal(created.variant, '101');
+});

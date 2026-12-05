@@ -1,7 +1,9 @@
 // VAZEDGAME — one interface over the three board games, used by the online
 // room API (server-authoritative) and by the browser.
 //
-//   create(rng)                → full state (may contain hidden information)
+//   create(rng, options)       → full state (may contain hidden information);
+//                                options: { variant } for domino ('101' | 'telefon')
+//   options(state)             → (optional) the options a rematch keeps
 //   view(state, p)             → what player p (0 = host, 1 = guest) may see
 //   turn(state)                → index of the player to move, or null when over
 //   apply(state, p, move, rng) → new state, or null if the move is illegal
@@ -71,11 +73,15 @@ const nardGame = {
 
 const dominoGame = {
   title: 'Domino',
-  create(rng) {
-    return domino.serialize(domino.newGame(rng));
+  create(rng, { variant } = {}) {
+    return domino.serialize(domino.newGame(rng, domino.VARIANTS.includes(variant) ? variant : '101'));
+  },
+  /** Settings a rematch keeps. */
+  options(state) {
+    return { variant: domino.deserialize(state).variant };
   },
   view(state, p) {
-    return domino.viewFor(state, p);
+    return domino.viewFor(domino.deserialize(state), p);
   },
   turn(state) {
     if (state.winner !== null) return null;
@@ -83,13 +89,16 @@ const dominoGame = {
   },
   apply(state, p, move, rng) {
     if (!move) return null;
-    if (move.type === 'next-round') return domino.nextRound(state, rng);
+    if (move.type === 'next-round') {
+      const next = domino.nextRound(domino.deserialize(state), rng);
+      return next ? domino.serialize(next) : null;
+    }
     const next = domino.play(domino.deserialize(state), p, move);
     return next ? domino.serialize(next) : null;
   },
   outcome(state) {
     if (state.winner === null) return null;
-    return { winner: state.winner, reason: 'score', points: 1 };
+    return { winner: state.winner, reason: state.variant === 'telefon' ? 'telefon' : '101', points: 1 };
   },
 };
 
