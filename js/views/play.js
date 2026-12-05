@@ -5,9 +5,10 @@ import { mountMemory } from '../games/memory.js';
 import { notFoundView } from './notfound.js';
 
 // Board games load their rules engines only when opened.
-const table = (gameId, boardModule, factory) => async (root, ctx) => {
+const table = (gameId, boardModule, factory, extra = {}) => async (root, ctx) => {
   const [{ mountTable }, boards] = await Promise.all([import('../games/table/table.js'), boardModule()]);
-  return mountTable(root, { gameId, makeBoard: boards[factory], query: ctx.query });
+  const variants = extra.variants || null;
+  return mountTable(root, { gameId, makeBoard: boards[factory], query: ctx.query, variants, rules: variants ? boards.rulesFor : null });
 };
 
 const GAMES = {
@@ -35,8 +36,8 @@ const GAMES = {
   },
   domino: {
     title: 'Domino', board: true,
-    mount: table('domino', () => import('../games/table/domino-board.js'), 'createDominoBoard'),
-    help: 'Uyğun daşı masadakı uclardan birinə qoy. Uyğun daş yoxdursa, bazardan götür. 101 xala birinci çatan qazanır.',
+    mount: table('domino', () => import('../games/table/domino-board.js'), 'createDominoBoard', { variants: [['101', '101'], ['telefon', 'Telefon']] }),
+    help: 'İki növ: 101 və Telefon. Uyğun daşı masadakı uclardan birinə qoy; uyğun daş yoxdursa, bazardan istədiyin daşı özün seç.',
   },
 };
 

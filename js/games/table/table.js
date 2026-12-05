@@ -55,14 +55,20 @@ function resultText(gameId, result, you) {
     mars: won ? 'Mars! Rəqib bir daş da çıxara bilmədi, qələbə iki xal sayılır.' : 'Mars: bir daş da çıxara bilmədin.',
     normal: won ? 'Bütün daşlarını birinci çıxardın.' : 'Rəqib daşlarını birinci çıxardı.',
     score: won ? '101 xala birinci sən çatdın.' : 'Rəqib 101 xala birinci çatdı.',
+    101: won ? 'Rəqibin cərimə xalı 101-ə çatdı.' : 'Cərimə xalın 101-ə çatdı.',
+    telefon: won ? '365 xala birinci sən çatdın.' : 'Rəqib 365 xala birinci çatdı.',
   }[result.reason] || '';
   return [won ? 'Qələbə!' : 'Məğlubiyyət', detail];
 }
 
-export function mountTable(root, { gameId, makeBoard, query }) {
+export function mountTable(root, { gameId, makeBoard, query, variants = null, rules = null }) {
   ensureDefs();
   const game = GAMES[gameId];
   const storeKey = `vg_table_${gameId}`;
+  const variantKey = `vg_table_${gameId}_variant`;
+  const variantName = (v) => (variants ? (variants.find(([id]) => id === v) || variants[0])[1] : '');
+  let variant = variants ? (variants.some(([id]) => id === readJson(variantKey)) ? readJson(variantKey) : variants[0][0]) : undefined;
+  let boardReady = null; // the board's opening animation, if any
   let disposed = false;
   let mode = 'menu';
   let local = null;   // { level, humanSeat, state, resigned, token }
@@ -104,7 +110,7 @@ export function mountTable(root, { gameId, makeBoard, query }) {
         e.preventDefault();
         const color = picked(vsForm, 'color') || 'w';
         const seat = color === 'r' ? (Math.random() < 0.5 ? 0 : 1) : color === 'b' ? 1 : 0;
-        startLocal({ level: picked(vsForm, 'level') || 'medium', humanSeat: gameId === 'sahmat' ? seat : 0 });
+        startLocal({ level: picked(vsForm, 'level') || 'medium', humanSeat: gameId === 'sahmat' ? seat : 0, variant });
       },
     },
     segmented('level', 'Çətinlik', LEVELS, 'medium'),
@@ -119,8 +125,21 @@ export function mountTable(root, { gameId, makeBoard, query }) {
     const card = (title, text, body, extra) => h('section', { class: ['mode-card', extra] },
       h('h2', null, title), h('p', { class: 'mode-text' }, text), body);
 
+    let variantPick = null;
+    if (variants) {
+      const rulesBox = h('details', { class: 'rules' }, h('summary', null, `Qaydalar: ${variantName(variant)}`), rules ? rules(variant) : null);
+      const picker = segmented('variant', 'Oyun növü', variants, variant);
+      picker.addEventListener('change', () => {
+        variant = picked(picker, 'variant') || variants[0][0];
+        writeJson(variantKey, variant);
+        rulesBox.replaceChildren(h('summary', null, `Qaydalar: ${variantName(variant)}`), rules ? rules(variant) : null);
+      });
+      variantPick = h('section', { class: 'variant-pick', 'aria-label': 'Oyun növü' }, picker, rulesBox);
+    }
+
     stage.replaceChildren(h('div', { class: 'mode-grid' },
       notice ? h('p', { class: 'notice mode-notice', role: 'alert' }, notice) : null,
+      variantPick,
       card('Kompüterə qarşı', 'Dərhal başla, hesab tələb olunmur. Oyun bu brauzerdə yadda qalır.', vsForm, 'mode-card-ai'),
       card('Dostunla onlayn', 'Otaq yarat və dəvət linkini göndər, ya da dostunun kodunu daxil et. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online')));
 
@@ -190,7 +209,7 @@ export function mountTable(root, { gameId, makeBoard, query }) {
 
   function renderRoom(room, { canMove, canRound, thinking = false }) {
     showBoard();
-    board.render(room.state, { you: room.you, canMove, canRound });
+    boardReady = board.render(room.state, { you: room.you, canMove, canRound }) || null;
 
     const names = room.players;
     players.replaceChildren(...[0, 1].map((seat) => h('li', {
@@ -248,11 +267,12 @@ export function mountTable(root, { gameId, makeBoard, query }) {
 
     if (mode === 'online') {
       roomInfo.replaceChildren(...[h('p', null, 'Otaq kodu: ', h('strong', { class: 'room-code' }, room.code)),
+        variants && room.state.variant ? h('p', null, `Oyun növü: ${variantName(room.state.variant)}`) : null,
         room.status === 'playing' && room.turn !== room.you && room.turn !== 'either' && !canClaim(room)
           ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsən.')
           : null].filter(Boolean));
     } else {
-      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.`));
+      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}`));
     }
   }
 
@@ -305,13 +325,13 @@ export function mountTable(root, { gameId, makeBoard, query }) {
     };
   }
 
-  function startLocal({ level, humanSeat, state }) {
+  function startLocal({ level, humanSeat, state, variant: rules }) {
     stopOnline();
     mode = 'local';
     overlaySeen = null;
     local = { level: LEVEL_NAME[level] ? level : 'medium', humanSeat: humanSeat === 1 ? 1 : 0, state: null, resigned: false, token: null };
     try {
-      local.state = state || game.create(Math.random);
+      local.state = state || game.create(Math.random, { variant: rules });
       game.turn(local.state);
       game.view(local.state, local.humanSeat);
     } catch {
@@ -330,6 +350,10 @@ export function mountTable(root, { gameId, makeBoard, query }) {
     const aiTurn = room.status === 'playing' && room.turn !== local.humanSeat && room.turn !== 'either';
     renderRoom(room, { canMove: room.status === 'playing' && room.turn === local.humanSeat, canRound: room.turn === 'either', thinking: aiTurn });
     if (!aiTurn) return;
+    if (boardReady) {
+      await boardReady; // let the opening animation finish first
+      if (disposed || mode !== 'local' || local.token !== token) return;
+    }
     const move = await think(gameId, local.state, local.level, room.turn);
     if (disposed || mode !== 'local' || local.token !== token) return;
     const next = move && game.apply(local.state, room.turn, move, Math.random);
@@ -388,6 +412,7 @@ export function mountTable(root, { gameId, makeBoard, query }) {
     stage.replaceChildren(h('section', { class: 'invite', 'aria-labelledby': `${gameId}-invite-title` },
       eagle({ class: 'invite-mark' }),
       h('h2', { id: `${gameId}-invite-title` }, 'Rəqib gözlənilir'),
+      variants && room.state.variant ? h('p', { class: 'invite-variant' }, `${game.title}: ${variantName(room.state.variant)}`) : null,
       h('p', { class: 'mode-text' }, 'Bu kodu və ya linki dostuna göndər. O qoşulan kimi oyun bu səhifədə başlayacaq.'),
       h('p', { class: 'invite-code', 'aria-label': `Otaq kodu ${room.code.split('').join(' ')}` }, room.code.split('').map((c) => h('span', null, c))),
       h('div', { class: 'invite-row' }, linkInput,
@@ -431,7 +456,7 @@ export function mountTable(root, { gameId, makeBoard, query }) {
 
   async function createRoom() {
     try {
-      const data = await post('/api/rooms', { action: 'create', game: gameId });
+      const data = await post('/api/rooms', { action: 'create', game: gameId, ...(variants ? { variant } : {}) });
       enterRoom(data.room);
     } catch (err) { onlineError(err); }
   }

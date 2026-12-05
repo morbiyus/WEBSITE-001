@@ -14,7 +14,7 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 | Məhsul | `#/mehsul/<slug>` | Təfərrüatlar və sifariş forması |
 | Sifariş | `#/sifaris/<id>` | Status xətti, məbləğ, qeydlər, gözləmədə olan sifarişi ləğv etmək |
 | Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
-| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki) |
+| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir |
 | Pulsuz oyunlar | `#/oyunlar`, `#/oyna/<slug>` | Snake, Klikləyici, Yaddaş (rekordlar brauzerdə saxlanılır) |
 | Admin | `#/admin` | Sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
 | Məlumat | `#/nece-isleyir`, `#/mexfilik` | Sifariş qaydası, məxfilik |

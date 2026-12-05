@@ -4,6 +4,7 @@ import * as chess from '../../engines/chess.js';
 import { chooseMove as chessMove, LEVELS as CHESS } from '../../engines/chess-ai.js';
 import * as nard from '../../engines/nard.js';
 import { chooseTurn, LEVELS as NARD } from '../../engines/nard-ai.js';
+import * as domino from '../../engines/domino.js';
 import { chooseMove as dominoMove, LEVELS as DOMINO } from '../../engines/domino-ai.js';
 
 /** Returns a move in the registry's format, or null when there is none. */
@@ -16,7 +17,7 @@ export function decide(game, state, level, seat) {
     return { type: 'turn', moves: chooseTurn(nard.deserialize(state), NARD[level] || NARD.medium) };
   }
   if (game === 'domino') {
-    return dominoMove(state, seat, DOMINO[level] || DOMINO.medium);
+    return dominoMove(domino.deserialize(state), seat, DOMINO[level] || DOMINO.medium);
   }
   return null;
 }
