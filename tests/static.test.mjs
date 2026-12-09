@@ -166,6 +166,23 @@ test('every cover image referenced by a migration exists', () => {
   }
 });
 
+test('every free game in the catalog opens a game page', () => {
+  // A catalog row whose slug has no entry in the play view would show an "Oyna"
+  // button that leads to "Belə oyun yoxdur".
+  const routes = new Set([...read('js/views/play.js').matchAll(/^  '?([a-z0-9-]+)'?: \{$/gm)].map((m) => m[1]));
+  const games = [];
+  for (const f of readdirSync(root + 'supabase/migrations').filter((f) => f.endsWith('.sql'))) {
+    for (const [stmt] of read(`supabase/migrations/${f}`).matchAll(/insert into public\.products\s*\([^)]*\)\s*values[\s\S]*?\)\s*(?:on conflict[^;]*)?;/g)) {
+      for (const row of stmt.split(/^\s*\(/m).slice(1)) {
+        const slug = row.match(/^'([a-z0-9-]+)'/)?.[1];
+        if (slug && /'browser'/.test(row)) games.push(slug);
+      }
+    }
+  }
+  assert.ok(games.length >= 6, `the free games were found: ${games.join(', ')}`);
+  for (const slug of games) assert.ok(routes.has(slug), `${slug} is in the catalog but js/views/play.js has no game for it`);
+});
+
 test('migration 005 keeps rooms closed to direct API access and gates every function', () => {
   const sql = read('supabase/migrations/005_game_rooms.sql');
   assert.ok(/revoke all on table public\.game_rooms from anon, authenticated/i.test(sql));

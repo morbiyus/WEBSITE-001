@@ -1,6 +1,6 @@
 # VAZEDGAME
 
-Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, nərd və domino (kompüterə qarşı və dostla onlayn), pulsuz brauzer oyunları, məhsul kataloqu, sifariş sistemi, istifadəçi profili və admin paneli.
+Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, nərd və domino (kompüterə qarşı və dostla onlayn), Human Anatomy AZE fizika laboratoriyası, pulsuz brauzer oyunları, məhsul kataloqu, sifariş sistemi, istifadəçi profili və admin paneli.
 
 - Canlı sayt: https://vazedgame.vercel.app
 - Təklif və şikayət: vasifmikayilov00@gmail.com
@@ -16,6 +16,7 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 | Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
 | Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir |
 | Pulsuz oyunlar | `#/oyunlar`, `#/oyna/<slug>` | Snake, Klikləyici, Yaddaş (rekordlar brauzerdə saxlanılır) |
+| Human Anatomy AZE | `#/oyna/human-anatomy-aze` | İnsan bədəninin 2D fizika laboratoriyası: 10 alət (tut və at, zərbə, tapança, partlayış, top, kürə, qutu, platforma, sil, müalicə), 3 səhnə, 3 cazibə, yavaş hərəkət. Zədələr orqanlara, sümüklərə və həyati göstəricilərə təsir edir; “Anatomiya” görünüşü skeleti və orqanları göstərir. Qan: güclü zərbədə, güllədə və partlayışda sıçrayır, yara ürək döyündükcə qanayır və qanaxma zamanla zəifləyir, damcılar döşəməyə, pillələrə, masaya və platformalara düşüb iz qoyur; “Qan” düyməsi (Q) onu söndürür, seçim brauzerdə yadda qalır. Qan yalnız görüntüdür, həyati göstəricilərə təsir etmir. Telefonda alətlər fiqurun altındadır |
 | Admin | `#/admin` | Sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
 | Məlumat | `#/nece-isleyir`, `#/mexfilik` | Sifariş qaydası, məxfilik |
 
@@ -42,6 +43,7 @@ Sonra həmin hesabla saytda səhifəni yeniləyin; başlıqda **Admin** linki g�
 | Dizayn | Archivo (öz serverimizdən, SIL OFL); qara, qızılı və fil sümüyü rəngli tokenlər `css/style.css`-də; 3D keçidlər Web Animations API ilə |
 | API | Vercel Node funksiyaları: `api/auth/*`, `api/catalog.js`, `api/orders.js`, `api/profile.js`, `api/admin.js`, `api/rooms.js` |
 | Oyun qaydaları | `js/engines/` — şahmat, nərd, domino və kompüter rəqibləri; brauzer və server eyni kodu işlədir |
+| Fizika laboratoriyası | `js/games/anatomy/` — öz Verlet fizika mühərriki (`physics.js`), bədən və tarazlıq (`body.js`), zədə və həyati göstəricilər (`anatomy.js`), qan damcıları və ləkələr (`blood.js`), alətlər və səhnələr (`lab.js`, `scenes.js`); bunlar DOM-dan asılı deyil və Node testləri ilə yoxlanılır. Çəkiliş `render.js`, interfeys `game.js`; oyun yalnız açılanda yüklənir |
 | Verilənlər bazası | Supabase: `profiles`, `products`, `orders`, `admins`, `game_rooms` (hamısında RLS) |
 | Hosting | Vercel (Hobby) |
 
@@ -96,6 +98,8 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
   - `001_create_profiles.sql`, `003_profiles_hardening_PROD.sql` — tətbiq olunub.
   - `004_store.sql` — mağaza: məhsullar, sifarişlər, adminlər, funksiyalar və öz 3 oyunumuz.
   - `005_game_rooms.sql` — onlayn otaqlar və şahmat, nərd, domino məhsulları.
+  - `006_domino_variants_text.sql` — Domino-nun iki növü üçün kataloq mətni.
+  - `007_human_anatomy_game.sql` — Human Anatomy AZE məhsulu (yalnız kataloq, sxem dəyişmir).
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 

@@ -39,6 +39,12 @@ const GAMES = {
     mount: table('domino', () => import('../games/table/domino-board.js'), 'createDominoBoard', { variants: [['101', '101'], ['telefon', 'Telefon']] }),
     help: 'İki növ: 101 və Telefon. Uyğun daşı masadakı uclardan birinə qoy; uyğun daş yoxdursa, bazardan istədiyin daşı özün seç.',
   },
+  'human-anatomy-aze': {
+    title: 'Human Anatomy AZE',
+    // The physics lab loads only when opened.
+    mount: async (root, ctx) => (await import('../games/anatomy/game.js')).mountAnatomy(root, ctx),
+    help: 'İnsan bədəninin fizika laboratoriyası. Alət seç: fiquru tut və at, zərbə vur, atəş aç, partlat, əşya at, platforma qur və ya müalicə et. Zədələr, sınıqlar və həyati göstəricilər anındaca dəyişir; “Anatomiya” sümükləri və orqanları göstərir, “Qan” qanı söndürüb-yandırır. Klaviatura: 1–0 alətlər, Boşluq pauza, S yavaş, G cazibə, A anatomiya, Q qan, H müalicə, R yenidən.',
+  },
 };
 
 export async function playView({ params, query }) {

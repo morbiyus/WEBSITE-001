@@ -995,10 +995,82 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
 .toast[data-tone='success'] { border-left-color: var(--green); }
 .toast[data-tone='error'] { border-left-color: var(--red); }
 
+/* =====================================================================
+   Human Anatomy AZE: the physics lab
+   ===================================================================== */
+.game-human-anatomy-aze { max-width: none; justify-items: stretch; }
+.anatomy { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: clamp(16px, 2.4vw, 28px); align-items: start; }
+.anatomy-main { position: relative; display: grid; gap: 12px; min-width: 0; }
+.anatomy-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.anatomy-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.anatomy-actions .btn[aria-pressed='true'] { color: var(--gold-hi); background: rgba(212, 175, 55, 0.14); box-shadow: inset 0 0 0 1px var(--gold); }
+.anatomy-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.anatomy-tool {
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 40px; padding: 0 12px 0 10px; border: 0;
+  background: var(--onyx); color: var(--ivory-dim); box-shadow: inset 0 0 0 1px var(--line-2);
+  font-size: 0.875rem; font-weight: 560;
+}
+.anatomy-tool svg { width: 18px; height: 18px; flex: none; }
+.anatomy-tool kbd { font: inherit; font-size: 0.6875rem; color: var(--mist); }
+.anatomy-tool:hover { color: var(--ivory); box-shadow: inset 0 0 0 1px var(--gold-lo); }
+.anatomy-tool[aria-pressed='true'] { background: var(--ivory); color: var(--black); box-shadow: none; }
+.anatomy-tool[aria-pressed='true'] kbd { color: var(--line-2); }
+.anatomy-stage { justify-self: start; background: var(--black); box-shadow: inset 0 0 0 1px var(--line); padding: 1px; }
+.anatomy-canvas {
+  display: block; max-width: 100%; cursor: crosshair;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.anatomy-canvas[data-tool='grab'] { cursor: grab; }
+.anatomy-canvas[data-tool='grab'][data-dragging='true'] { cursor: grabbing; }
+.anatomy-hint { margin: 0; color: var(--mist); font-size: 0.9375rem; min-height: 1.5em; }
+.anatomy-panel {
+  display: grid; gap: 16px; padding: 20px;
+  background: linear-gradient(180deg, var(--onyx-2), var(--onyx));
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(212, 175, 55, 0.35);
+  position: sticky; top: calc(var(--header-h) + 20px);
+}
+.anatomy-panel h2 { font-size: 1.25rem; font-stretch: 112%; }
+.anatomy-panel h3 { font-size: 0.75rem; font-weight: 650; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mist); margin-bottom: 8px; }
+.anatomy-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.anatomy-status { padding: 4px 10px; font-size: 0.8125rem; font-weight: 650; letter-spacing: 0.04em; box-shadow: inset 0 0 0 1px currentColor; }
+.anatomy-status[data-level='0'] { color: var(--green); }
+.anatomy-status[data-level='1'] { color: var(--gold-hi); }
+.anatomy-status[data-level='2'] { color: #F0A057; }
+.anatomy-status[data-level='3'] { color: var(--red); }
+.anatomy-status[data-level='4'] { color: var(--mist); }
+.anatomy-alert { margin: 0; padding: 10px 12px; font-size: 0.875rem; background: rgba(255, 107, 94, 0.12); box-shadow: inset 3px 0 0 var(--red); }
+.anatomy-ecg { display: block; width: 100%; height: 56px; background: var(--black); box-shadow: inset 0 0 0 1px var(--line); }
+.anatomy-vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.anatomy-vital dt { font-size: 0.75rem; color: var(--mist); }
+.anatomy-vital dd { margin: 0; font-size: 1.0625rem; font-weight: 520; font-variant-numeric: tabular-nums; }
+.anatomy-vital[data-alert='true'] dd { color: var(--red); }
+.anatomy-organs, .anatomy-fractures, .anatomy-log { list-style: none; padding: 0; margin: 0; }
+.anatomy-organs { display: grid; gap: 7px; }
+.anatomy-organ { display: grid; grid-template-columns: 7em minmax(0, 1fr) 3em; align-items: center; gap: 10px; font-size: 0.875rem; }
+.anatomy-organ-value { text-align: right; color: var(--ivory-dim); font-variant-numeric: tabular-nums; }
+.anatomy-meter { display: block; height: 6px; background: var(--line); overflow: hidden; }
+.anatomy-meter-fill { display: block; height: 100%; width: 100%; background: var(--gold); transition: width 200ms ease; }
+.anatomy-organ[data-level='hurt'] .anatomy-meter-fill { background: #F0A057; }
+.anatomy-organ[data-level='lost'] .anatomy-meter-fill { background: var(--red); }
+.anatomy-fractures { display: flex; flex-wrap: wrap; gap: 6px; }
+.anatomy-fractures li { padding: 3px 8px; font-size: 0.8125rem; color: var(--red); box-shadow: inset 0 0 0 1px rgba(255, 107, 94, 0.5); }
+.anatomy-fractures .anatomy-none { padding: 0; color: var(--mist); box-shadow: none; }
+.anatomy-log { max-height: 260px; overflow-y: auto; font-size: 0.875rem; }
+.anatomy-log li { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); color: var(--ivory-dim); }
+.anatomy-log li.anatomy-none { display: block; color: var(--mist); border: 0; }
+.anatomy-log li[data-kind='vital'] { color: var(--red); }
+.anatomy-log li[data-kind='shot'] { color: var(--ivory); }
+.anatomy-log li[data-kind='info'] { color: var(--green); }
+.anatomy-log-time { color: var(--mist); font-variant-numeric: tabular-nums; }
+.anatomy-log-count { color: var(--gold-hi); font-weight: 650; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
   .table { grid-template-columns: 1fr; }
   .table-panel { position: static; }
+  .anatomy { grid-template-columns: 1fr; }
+  .anatomy-panel { position: static; }
 }
 
 @media (max-width: 1024px) {
@@ -1074,6 +1146,21 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .page-table .container, .page-table { padding-inline: 10px; }
   .chess-board { padding: 6px; }
   .table-panel { padding: 16px; }
+  .anatomy-panel { padding: 16px; }
+  /* On a phone the figure comes first and the tools sit right under it, in thumb reach;
+     the scenes and the other controls follow. */
+  .anatomy-stage { order: 1; }
+  .anatomy-tools { order: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .anatomy-hint { order: 3; }
+  .anatomy-bar { order: 4; }
+  .anatomy-scenes { width: 100%; }
+  .anatomy-tool {
+    flex-direction: column; justify-content: center; gap: 4px;
+    min-width: 0; min-height: 54px; padding: 6px 2px; font-size: clamp(0.625rem, 2.9vw, 0.75rem);
+  }
+  .anatomy-tool span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .anatomy-tool kbd { display: none; }
+  .anatomy-actions .btn { flex: 1 1 auto; }
   .dom-tile { width: 40px; height: 80px; }
   .dom-link { width: 54px; height: 27px; }
   .dom-link.is-vertical { width: 27px; height: 54px; }
