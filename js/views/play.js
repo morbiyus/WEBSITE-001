@@ -43,7 +43,7 @@ const GAMES = {
     title: 'Human Anatomy AZE',
     // The physics lab loads only when opened.
     mount: async (root, ctx) => (await import('../games/anatomy/game.js')).mountAnatomy(root, ctx),
-    help: 'İnsan bədəninin fizika laboratoriyası. Alət seç: fiquru tut və at, zərbə vur, atəş aç, partlat, əşya at, platforma qur və ya müalicə et. Zədələr, sınıqlar və həyati göstəricilər anındaca dəyişir; “Anatomiya” sümükləri və orqanları göstərir. Klaviatura: 1–0 alətlər, Boşluq pauza, S yavaş, G cazibə, A anatomiya, H müalicə, R yenidən.',
+    help: 'İnsan bədəninin fizika laboratoriyası. Alət seç: fiquru tut və at, zərbə vur, atəş aç, partlat, əşya at, platforma qur və ya müalicə et. Zədələr, sınıqlar və həyati göstəricilər anındaca dəyişir; “Anatomiya” sümükləri və orqanları göstərir, “Qan” qanı söndürüb-yandırır. Klaviatura: 1–0 alətlər, Boşluq pauza, S yavaş, G cazibə, A anatomiya, Q qan, H müalicə, R yenidən.',
   },
 };
 

@@ -36,6 +36,7 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
   const states = new Map(body.parts.map((part) => [part.id, freshPart(part)]));
   let V = freshVitals();
   const log = [];
+  const blows = []; // blunt blows since the lab last read them: where, how hard, which way
   let nextLogId = 1;
   let time = 0;
 
@@ -99,7 +100,7 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
         return;
       }
     }
-    s.marks.push({ kind, along: at.along, off: clamp(at.off, -1, 1), severity, exit });
+    s.marks.push({ kind, along: at.along, off: clamp(at.off, -1, 1), severity, exit, t: time });
     if (s.marks.length > 14) {
       const oldest = s.marks.findIndex((m) => m.kind === 'bruise');
       s.marks.splice(oldest >= 0 ? oldest : 0, 1);
@@ -146,10 +147,14 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
     V.concussion = Math.min(100, V.concussion + amount);
   }
 
-  /** A blow to a part at (x, y), as an impact speed in m/s. */
-  function blunt(part, v, x, y) {
+  /**
+   * A blow to a part at (x, y), as an impact speed in m/s. (dx, dy), if given,
+   * is the way out of the blow: along a strike, away from a surface or a blast.
+   */
+  function blunt(part, v, x, y, dx = 0, dy = 0) {
     if (!(v >= BRUISE_FROM)) return;
     const s = st(part);
+    const whole = !s.bone?.broken;
     const severity = Math.min(1, (v - BRUISE_FROM) / 8);
     mark(part, 'bruise', x, y, severity);
     s.skin = Math.max(0, s.skin - 0.2 * severity);
@@ -166,10 +171,12 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
       const load = v * NECK_LOAD;
       if (load >= neck.bone.threshold) breakBone(neck, load >= neck.bone.threshold + CORD_MARGIN);
     }
+    blows.push({ part, v, x, y, dx, dy, broke: whole && Boolean(s.bone?.broken) });
+    if (blows.length > 64) blows.shift();
   }
 
-  /** Strikes a part (by id or object) at a speed in m/s; (x, y) defaults to its middle. */
-  function hit(partOrId, speed, x, y) {
+  /** Strikes a part (by id or object) at a speed in m/s; (x, y) defaults to its middle, (dx, dy) is the way of the blow. */
+  function hit(partOrId, speed, x, y, dx = 0, dy = 0) {
     const part = partOf(partOrId);
     if (x === undefined) {
       const f = body.frame(part);
@@ -177,7 +184,7 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
       x = f.ox + f.ax * along;
       y = f.oy + f.ay * along;
     }
-    blunt(part, speed, x, y);
+    blunt(part, speed, x, y, dx, dy);
   }
 
   // ---------- shots ----------
@@ -363,7 +370,7 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
     for (const [part, e] of strongest) {
       const p = e.particle;
       worst = Math.max(worst, e.strength);
-      blunt(part, e.strength * 0.7, p.x - e.nx * p.r, p.y - e.ny * p.r);
+      blunt(part, e.strength * 0.7, p.x - e.nx * p.r, p.y - e.ny * p.r, e.nx, e.ny);
       if (part.id === 'chest') hurtOrgan(part, organIndex.get('lungs').def, clamp((e.strength - 4) / 12, 0, 1) * 0.8);
       if (part.id === 'head') concuss((e.strength - 3) * 8);
     }
@@ -462,13 +469,13 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
   /** Reads this frame's blows from the world, then advances the vital signs. */
   function update(dt) {
     time += dt;
-    const blows = new Map();
-    const blow = (part, v, x, y) => {
-      const b = blows.get(part);
-      if (!b || b.v < v) blows.set(part, { v, x, y });
+    const felt = new Map();
+    const blow = (part, v, x, y, dx = 0, dy = 0) => {
+      const b = felt.get(part);
+      if (!b || b.v < v) felt.set(part, { v, x, y, dx, dy });
     };
     for (const p of particles) {
-      if (p.impact >= BRUISE_FROM) blow(body.partAtPoint(p), p.impact, p.x - p.inx * p.r, p.y - p.iny * p.r);
+      if (p.impact >= BRUISE_FROM) blow(body.partAtPoint(p), p.impact, p.x - p.inx * p.r, p.y - p.iny * p.r, p.inx, p.iny);
     }
     for (const h of world.hits) {
       const mineA = body.ownsShape(h.a);
@@ -478,7 +485,7 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
       // Light things hit softly: a 10 kg object hits as hard as a wall.
       blow(mine.data.part, h.speed * clamp(Math.sqrt(massOf(other) / 10), 0.3, 1), h.x, h.y);
     }
-    for (const [part, b] of blows) blunt(part, b.v, b.x, b.y);
+    for (const [part, b] of felt) blunt(part, b.v, b.x, b.y, b.dx, b.dy);
     world.clearImpacts();
     physiology(dt);
     writeHealth();
@@ -573,6 +580,10 @@ export function createAnatomy(body, { world, random = Math.random } = {}) {
     organs,
     fractures,
     partState: (id) => states.get(id),
+    /** The blunt blows since this was last called, for the lab to draw blood from. */
+    takeBlows: () => blows.splice(0),
+    pulse: () => V.pulse,
+    now: () => time,
   };
 }
 

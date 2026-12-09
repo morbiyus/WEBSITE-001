@@ -27,6 +27,7 @@ function sim(world, anatomy, seconds, each) {
 const texts = (anatomy) => anatomy.log.map((e) => e.text).join(' | ');
 const logged = (anatomy, text) => anatomy.log.some((e) => e.text.includes(text));
 const organ = (anatomy, id) => anatomy.organs().find((o) => o.id === id).health;
+const near = (actual, expected, tol, what) => assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} vs ${expected} ± ${tol}`);
 // Shots come from the front: the figure faces +x, so from the right.
 const FRONT = 11.5;
 
@@ -234,4 +235,54 @@ test('anatomy: the same event twice in a row is one log line with a count', () =
   const shots = anatomy.log.filter((e) => e.text.startsWith('Güllə'));
   assert.equal(shots.length, 1, texts(anatomy));
   assert.equal(shots[0].count, 2);
+});
+
+// ---------- what the lab reads for blood ----------
+
+test('anatomy: each blow is reported once, with where it landed, how hard and which way', () => {
+  const { anatomy, body } = setup();
+  anatomy.hit('thighL', 12, 6.1, 7, 1, 0);
+  const blows = anatomy.takeBlows();
+  assert.equal(blows.length, 1);
+  const [b] = blows;
+  assert.equal(b.part, body.part('thighL'));
+  assert.deepEqual([b.v, b.x, b.y, b.dx, b.dy], [12, 6.1, 7, 1, 0]);
+  assert.deepEqual(anatomy.takeBlows(), [], 'only once');
+  anatomy.hit('thighL', 2);
+  assert.deepEqual(anatomy.takeBlows(), [], 'too soft to bruise, too soft to tell');
+});
+
+test('anatomy: a blow that breaks a bone says so, once', () => {
+  const { anatomy } = setup();
+  anatomy.hit('shinL', 14);
+  assert.equal(anatomy.takeBlows()[0].broke, true);
+  anatomy.hit('shinL', 14);
+  assert.equal(anatomy.takeBlows()[0].broke, false, 'it was broken already');
+});
+
+test('anatomy: landings and blasts are reported too, pointing away from what was hit', () => {
+  const { world, anatomy, body, P } = setup({ ground: 2 });
+  let landing = null;
+  sim(world, anatomy, 2, () => {
+    landing ||= anatomy.takeBlows().find((b) => b.part.id.startsWith('foot') || b.part.id.startsWith('shin'));
+  });
+  assert.ok(landing, 'the landing was reported');
+  assert.ok(landing.dy < -0.9, `up, away from the floor: ${landing.dx}, ${landing.dy}`);
+  anatomy.takeBlows();
+  anatomy.blast(P.chest.x - 0.3, P.chest.y);
+  const chest = anatomy.takeBlows().find((b) => b.part === body.part('chest'));
+  assert.ok(chest && chest.dx > 0.5, 'pushed away from the blast');
+});
+
+test('anatomy: a bullet hole remembers when it was made, and the pulse can be read', () => {
+  const { world, body, anatomy } = setup();
+  sim(world, anatomy, 0.5);
+  const made = anatomy.now();
+  near(made, 0.5, 1e-9, 'the clock');
+  anatomy.shoot(FRONT, body.boneAt(body.part('thighL')).y, -1, 0);
+  const holes = anatomy.partState('thighL').marks.filter((m) => m.kind === 'hole');
+  assert.equal(holes.length, 2);
+  assert.ok(holes.every((m) => m.t === made));
+  assert.equal(anatomy.pulse(), anatomy.vitals().pulse);
+  assert.ok(anatomy.pulse() > 0);
 });

@@ -1,13 +1,14 @@
 // VAZEDGAME — Human Anatomy AZE: the lab.
 //
-// A room, the figure in it with its anatomy, and the tools a player uses on
-// them: strike, fire, throw things, build platforms, erase and heal. There
-// is no DOM here: the game wires these tools to the pointer, and the tests
-// drive them directly.
+// A room, the figure in it with its anatomy, its blood, and the tools a
+// player uses on them: strike, fire, blast, throw things, build platforms,
+// erase and heal. There is no DOM here: the game wires these tools to the
+// pointer, and the tests drive them directly.
 
 import { World } from './physics.js';
 import { createBody } from './body.js';
 import { createAnatomy } from './anatomy.js';
+import { createBlood } from './blood.js';
 import { SCENES } from './scenes.js';
 
 export { SCENES };
@@ -41,6 +42,17 @@ const MAX_PLATFORMS = 12;
 const PLATFORM = { w: 1.2, h: 0.15, minW: 0.3, minH: 0.1 };
 const SHOT_FROM_FRONT = 3; // a tap on the figure fires from this far in front of it, m
 const MAX_WIDE = 12; // the widest a wide room stretches, m
+// Blood. Blows from 9 m/s draw it, more and faster the harder they are (full at 19 m/s),
+// more again when a bone breaks; it flies out of the blow, fanned out by `spread` radians.
+const SPRAY = { from: 9, range: 10, base: 2, per: 16, broke: 6, speed: 1.5, speedPer: 2.5, spread: 1.1 };
+// A shot spatters a little back out of the entry wound and sprays on out of the exit.
+const SHOT_BLOOD = {
+  entry: { count: 5, speed: 2, spread: 0.8 },
+  exit: { count: 14, organ: 8, bone: 6, head: 10, speed: 6, spread: 0.35 },
+};
+// Open wounds drip, in drops a second at 72 beats a minute, and clot over `clot` seconds
+// down to the share `least`.
+const BLEED = { entry: 1.2, exit: 2, clot: 30, least: 0.2 };
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
@@ -57,10 +69,56 @@ export function createLab({ scene = SCENE_IDS[0], screen = 'wide', aspect = 0, g
   const stand = def.build(world);
   const body = createBody(world, stand);
   const anatomy = createAnatomy(body, { world, random });
+  const blood = createBlood(world, { random });
 
   function step(dt) {
     world.step(dt);
     anatomy.update(dt);
+    spill();
+    bleed(dt);
+    blood.step(dt);
+  }
+
+  /** Blood from the blows the anatomy model felt: the harder, the more. */
+  function spill() {
+    for (const b of anatomy.takeBlows()) {
+      if (b.v < SPRAY.from) continue;
+      const k = Math.min(1, (b.v - SPRAY.from) / SPRAY.range);
+      const out = b.dx || b.dy ? { x: b.dx, y: b.dy } : outward(b.part, b.x, b.y);
+      blood.spray(b.x, b.y, out.x, out.y, {
+        count: Math.round(SPRAY.base + SPRAY.per * k + (b.broke ? SPRAY.broke : 0)),
+        speed: SPRAY.speed + SPRAY.speedPer * k,
+        spread: SPRAY.spread,
+      });
+    }
+  }
+
+  /** Open wounds drip while the heart beats: faster as it races, less as they clot. */
+  function bleed(dt) {
+    const beat = anatomy.pulse() / 72;
+    if (!blood.enabled || !(beat > 0) || !(dt > 0)) return;
+    const now = anatomy.now();
+    for (const part of body.parts) {
+      let f = null;
+      for (const m of anatomy.partState(part.id).marks) {
+        if (m.kind !== 'hole') continue;
+        f ||= body.frame(part);
+        const p = markPoint(f, m);
+        const clot = Math.max(BLEED.least, Math.exp(-(now - m.t) / BLEED.clot));
+        blood.bleed(m, p.x, p.y, (m.exit ? BLEED.exit : BLEED.entry) * beat * clot, dt);
+      }
+    }
+  }
+
+  /** A shot spatters back out of each entry wound and sprays on out of each exit wound. */
+  function shotBlood(shot, dx, dy) {
+    const { entry, exit } = SHOT_BLOOD;
+    for (const h of shot.hits) {
+      if (h.entry) blood.spray(h.entry.x, h.entry.y, -dx, -dy, entry);
+      if (!h.exit) continue;
+      const count = exit.count + (h.organs.length ? exit.organ : 0) + (h.bone ? exit.bone : 0) + (h.part.id === 'head' ? exit.head : 0);
+      blood.spray(h.exit.x, h.exit.y, dx, dy, { count, speed: exit.speed, spread: exit.spread });
+    }
   }
 
   /** The body part under a point: the frontmost one that contains it, else the nearest within slop. */
@@ -97,8 +155,9 @@ export function createLab({ scene = SCENE_IDS[0], screen = 'wide', aspect = 0, g
     }
     const x = c.x - dx * part.r;
     const y = c.y - dy * part.r;
-    anatomy.hit(part, speed, x, y);
+    anatomy.hit(part, speed, x, y, dx, dy);
     for (const p of new Set([part.pa, part.pb])) world.addVelocity(p, dx * speed * STRIKE.push, dy * speed * STRIKE.push);
+    spill();
     return { part, speed, x, y, dx, dy };
   }
 
@@ -123,7 +182,17 @@ export function createLab({ scene = SCENE_IDS[0], screen = 'wide', aspect = 0, g
       dx = c.x - from.x;
       dy = c.y - from.y;
     }
-    return anatomy.shoot(origin.x, origin.y, dx, dy);
+    const shot = anatomy.shoot(origin.x, origin.y, dx, dy);
+    const len = Math.hypot(dx, dy) || 1;
+    shotBlood(shot, dx / len, dy / len);
+    return shot;
+  }
+
+  /** An explosion at (x, y): it pushes everything near, hurts the figure and may draw blood. */
+  function blast(x, y) {
+    const pushed = anatomy.blast(x, y);
+    spill();
+    return pushed;
   }
 
   /** Puts an object at `from`, thrown towards `to` if given; the oldest goes when there are too many. */
@@ -220,7 +289,20 @@ export function createLab({ scene = SCENE_IDS[0], screen = 'wide', aspect = 0, g
     return part;
   }
 
-  return { world, body, anatomy, scene: def, stand, step, pickPart, pickObject, strike, fire, spawn, placePlatform, erase, healAt };
+  return { world, body, anatomy, blood, scene: def, stand, step, pickPart, pickObject, strike, fire, blast, spawn, placePlatform, erase, healAt };
+}
+
+/** Where a mark on a part is now, from the part's frame: on its skin, a little in from the edge. */
+export function markPoint(f, m) {
+  const off = clamp(m.off, -0.8, 0.8);
+  return { x: f.ox + f.ax * m.along * f.len + f.fx * off * f.r, y: f.oy + f.ay * m.along * f.len + f.fy * off * f.r };
+}
+
+/** The way out of a part at a point on it: from its axis through the point. */
+function outward(part, x, y) {
+  const c = closestOnAxis(part, x, y);
+  const len = Math.hypot(x - c.x, y - c.y);
+  return len > 1e-9 ? { x: (x - c.x) / len, y: (y - c.y) / len } : { x: 0, y: -1 };
 }
 
 function centre(part) {

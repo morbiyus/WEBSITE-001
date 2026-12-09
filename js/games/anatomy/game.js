@@ -41,6 +41,7 @@ const GRAVITY = [
 const STATE = { standing: 'Ayaq üstə', down: 'Yerdə', rising: 'Qalxır', held: 'Havada' };
 const MOTION = { none: 'Normal', legs: 'Ayaqlar iflicdir', full: 'Tam iflic' };
 const SLOW = 0.25;
+const BLOOD_KEY = 'vg_anatomy_blood'; // 'off' once a player turns blood off; on by default
 const TAP = { mouse: 6, touch: 12 };     // CSS px a press may move and still be a tap
 const SLOP = { mouse: 7, touch: 16 };    // CSS px of grace when picking things
 const ECG_RATE = 100;                    // samples per second of game time
@@ -57,6 +58,23 @@ function ecgWave(u) {
   if (u < 0.45) return 0;
   if (u < 0.65) return 0.25 * Math.sin(((u - 0.45) / 0.2) * Math.PI);
   return 0;
+}
+
+/** Whether blood was left on (wrapped: storage can be unavailable). */
+function readBlood() {
+  try {
+    return localStorage.getItem(BLOOD_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function writeBlood(on) {
+  try {
+    localStorage.setItem(BLOOD_KEY, on ? 'on' : 'off');
+  } catch {
+    // ignore: private mode or blocked storage; the choice lasts while the page is open
+  }
 }
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -77,6 +95,7 @@ export function mountAnatomy(root) {
   let scan = false;
   let paused = false;
   let slow = false;
+  let gore = readBlood();
   let gravity = 0;
   let drag = null;
   let pointer = null;
@@ -114,6 +133,7 @@ export function mountAnatomy(root) {
   const pauseBtn = toggle('Pauza', () => setPaused(!paused));
   const slowBtn = toggle('Yavaş', () => setSlow(!slow));
   const scanBtn = toggle('Anatomiya', () => setScan(!scan));
+  const bloodBtn = toggle('Qan', () => setGore(!gore));
   const gravityBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => setGravity(gravity + 1) });
   const healBtn = h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: healAll }, 'Hamısını müalicə et');
   const resetBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => rebuild() }, 'Yenidən');
@@ -147,7 +167,7 @@ export function mountAnatomy(root) {
     announcer);
 
   const bar = h('div', { class: 'anatomy-bar' }, scenePick,
-    h('div', { class: 'anatomy-actions' }, pauseBtn, slowBtn, gravityBtn, scanBtn, healBtn, resetBtn));
+    h('div', { class: 'anatomy-actions' }, pauseBtn, slowBtn, gravityBtn, scanBtn, bloodBtn, healBtn, resetBtn));
   const main = h('div', { class: 'anatomy-main' },
     bar,
     tools,
@@ -181,6 +201,14 @@ export function mountAnatomy(root) {
     scanBtn.setAttribute('aria-pressed', String(on));
   }
 
+  /** Blood on or off: off clears what there is; the choice is kept for next time. */
+  function setGore(on) {
+    gore = on;
+    bloodBtn.setAttribute('aria-pressed', String(on));
+    if (lab) lab.blood.enabled = on;
+    writeBlood(on);
+  }
+
   function setGravity(index) {
     gravity = index % GRAVITY.length;
     gravityBtn.textContent = `Cazibə: ${GRAVITY[gravity].name}`;
@@ -202,6 +230,7 @@ export function mountAnatomy(root) {
     // Shaped to the space it has: on a short, wide screen the room grows wider.
     const aspect = Math.max(200, main.clientWidth - 2) / roomHeight();
     lab = createLab({ scene: sceneId, screen: sizeKey, aspect, gravity: GRAVITY[gravity].g });
+    lab.blood.enabled = gore;
     effects.length = 0;
     logSig = '';
     fractureSig = null;
@@ -296,7 +325,7 @@ export function mountAnatomy(root) {
       d.part = lab.pickPart(p.x, p.y, slop);
       if (!d.part) return;
     } else if (tool === 'blast') {
-      lab.anatomy.blast(p.x, p.y);
+      lab.blast(p.x, p.y);
       addEffect({ type: 'blast', x: p.x, y: p.y, r: 2.5, life: 0.6 });
       updatePanel();
       return;
@@ -499,7 +528,7 @@ export function mountAnatomy(root) {
       cancelDrag();
       return;
     }
-    const action = { s: () => setSlow(!slow), g: () => setGravity(gravity + 1), a: () => setScan(!scan), h: healAll, r: () => rebuild() }[key];
+    const action = { s: () => setSlow(!slow), g: () => setGravity(gravity + 1), a: () => setScan(!scan), q: () => setGore(!gore), h: healAll, r: () => rebuild() }[key];
     if (action) {
       action();
       e.preventDefault();
@@ -678,6 +707,7 @@ export function mountAnatomy(root) {
 
   selectTool(tool);
   setGravity(0);
+  bloodBtn.setAttribute('aria-pressed', String(gore));
   raf = requestAnimationFrame(frame);
   return dispose;
 }

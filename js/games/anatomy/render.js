@@ -3,10 +3,12 @@
 // Everything is drawn in metres on a canvas scaled to device pixels. The
 // figure is an ivory mannequin outlined in gold, its far limbs a shade
 // darker. The anatomy view turns the skin to glass and shows the bones and
-// the organs, coloured by their health. There is no blood: a wound is a dark
-// mark with a gold rim, a bruise a violet shade.
+// the organs, coloured by their health. Blood, unless it is switched off:
+// wounds are red and run down the skin, drops fly and stain the room, and
+// stains dry darker. With it off, a wound is a dark mark with a gold rim.
+// A bruise is a violet shade.
 
-import { LAYERS } from './lab.js';
+import { LAYERS, markPoint } from './lab.js';
 import { FLOOR } from './scenes.js';
 
 const C = {
@@ -16,6 +18,13 @@ const C = {
 };
 const FONT = 'Archivo, system-ui, sans-serif';
 const TAU = Math.PI * 2;
+// Blood: fresh, then dried; the dark of a wound.
+const BLOOD_FRESH = [172, 18, 30];
+const BLOOD_DRY = [100, 12, 18];
+const BLOOD_SHINE = [236, 92, 92];
+const WOUND = '#2A0406';
+const DRY_TIME = 40; // s for a stain to dry dark
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 // Crash-test rings on the knees and elbows.
 const RINGS = { thighL: 'kneeL', thighR: 'kneeR', upperArmL: 'elbowL', upperArmR: 'elbowR' };
 
@@ -57,9 +66,15 @@ export function createRenderer(canvas) {
     drawBackdrop(world);
     ctx.setTransform(s, 0, 0, s, 0, 0);
     ctx.lineJoin = 'round';
+    const gore = lab.blood.enabled;
     drawRects(world);
+    if (gore) drawStains(world, lab.blood, false);
     drawObjects(world, body);
-    drawFigure(body, anatomy, scan, ui.hover?.part || null);
+    drawFigure(body, anatomy, scan, ui.hover?.part || null, gore);
+    if (gore) {
+      drawStains(world, lab.blood, true); // pools spread out in front of what lies in them
+      drawDrops(lab.blood);
+    }
     drawEffects(effects);
     drawUi(world, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -166,6 +181,65 @@ export function createRenderer(canvas) {
     }
   }
 
+  // ---------- blood ----------
+
+  /**
+   * Blood on the surfaces, seen edge on: a pool on a floor (`pools`), or else
+   * a splash and a run on a wall and a smear under a ledge.
+   */
+  function drawStains(world, blood, pools) {
+    if (!blood.stains.length) return;
+    const live = new Set(world.rects);
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const st of blood.stains) {
+      if ((st.side === 'top') !== pools) continue;
+      if (st.rect && !live.has(st.rect)) continue; // its platform is gone (the lab may be paused)
+      const dry = clamp((blood.time - st.born) / DRY_TIME, 0, 1);
+      const colour = rgba(mix(BLOOD_FRESH, BLOOD_DRY, dry), 0.95);
+      const thick = Math.max(2.4 * u, Math.min(0.05, st.r * 0.28));
+      ctx.fillStyle = colour;
+      ctx.beginPath();
+      if (st.side === 'top') ctx.ellipse(st.x, st.y, st.r, thick, 0, Math.PI, TAU);
+      else if (st.side === 'bottom') ctx.ellipse(st.x, st.y, st.r, thick, 0, 0, Math.PI);
+      else if (st.side === 'left') ctx.ellipse(st.x, st.y, thick, st.r, 0, Math.PI / 2, Math.PI * 1.5);
+      else ctx.ellipse(st.x, st.y, thick, st.r, 0, -Math.PI / 2, Math.PI / 2);
+      ctx.fill();
+      if (st.side === 'top' && st.r > 0.05 && dry < 1) {
+        // A wet shine along the top of a fresh pool.
+        ctx.strokeStyle = rgba(BLOOD_SHINE, 0.55 * (1 - dry));
+        ctx.lineWidth = u;
+        ctx.beginPath();
+        ctx.ellipse(st.x, st.y, st.r * 0.82, thick * 0.72, 0, Math.PI * 1.18, Math.PI * 1.7);
+        ctx.stroke();
+      }
+      if (st.side === 'left' || st.side === 'right') {
+        const x = st.x + (st.side === 'left' ? -0.35 : 0.35) * thick;
+        const end = Math.min(st.rect ? st.rect.y + st.rect.h : Infinity, st.y + st.r * 1.8);
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = Math.max(1.2 * u, thick * 0.7);
+        ctx.beginPath(); ctx.moveTo(x, st.y); ctx.lineTo(x, end); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Drops in the air, each a short streak along its path. */
+  function drawDrops(blood) {
+    if (!blood.drops.length) return;
+    ctx.save();
+    ctx.strokeStyle = rgba(BLOOD_FRESH, 1);
+    ctx.lineCap = 'round';
+    for (const d of blood.drops) {
+      ctx.lineWidth = Math.max(2 * d.r, 1.8 * u);
+      ctx.beginPath();
+      ctx.moveTo(d.x - d.vx * 0.014, d.y - d.vy * 0.014);
+      ctx.lineTo(d.x, d.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // ---------- things ----------
 
   function drawObjects(world, body) {
@@ -248,7 +322,7 @@ export function createRenderer(canvas) {
     ctx.closePath();
   }
 
-  function drawFigure(body, anatomy, scan, highlight) {
+  function drawFigure(body, anatomy, scan, highlight, gore) {
     for (const layer of LAYERS) {
       const parts = layer.parts.map((id) => body.part(id));
       if (scan) {
@@ -278,7 +352,7 @@ export function createRenderer(canvas) {
           ctx.beginPath(); ctx.arc(p.x, p.y, Math.min(0.022, part.r * 0.5), 0, TAU); ctx.stroke();
         }
       }
-      for (const part of parts) drawMarks(body, anatomy, part, scan);
+      for (const part of parts) drawMarks(body, anatomy, part, scan, gore);
       if (!scan && layer.parts.includes('head')) drawFace(body, anatomy);
     }
     if (highlight) {
@@ -295,16 +369,17 @@ export function createRenderer(canvas) {
     return { x: f.ox + f.ax * along * f.len + f.fx * off * f.r, y: f.oy + f.ay * along * f.len + f.fy * off * f.r };
   }
 
-  function drawMarks(body, anatomy, part, scan) {
+  function drawMarks(body, anatomy, part, scan, gore) {
     const marks = anatomy.partState(part.id).marks;
     if (!marks.length) return;
     const f = body.frame(part);
+    const now = anatomy.now();
     ctx.save();
     ctx.beginPath();
     capsulePath(part, part.r);
     ctx.clip();
     for (const m of marks) {
-      const p = at(f, m.along, clamp(m.off, -0.8, 0.8));
+      const p = markPoint(f, m);
       if (m.kind === 'bruise') {
         if (scan) continue;
         const r = 0.025 + 0.04 * m.severity;
@@ -313,6 +388,29 @@ export function createRenderer(canvas) {
         g.addColorStop(1, 'rgba(92,52,124,0)');
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+      } else if (gore) {
+        const r = m.exit ? 0.016 : 0.012;
+        if (!scan) {
+          // Blood around the hole, and a run down the skin that lengthens for a few seconds.
+          const run = Math.min(0.09, 0.012 + (now - m.t) * 0.035);
+          const trickle = ctx.createLinearGradient(p.x, p.y, p.x, p.y + run);
+          trickle.addColorStop(0, rgba(BLOOD_FRESH, 0.95));
+          trickle.addColorStop(1, rgba(BLOOD_FRESH, 0));
+          ctx.strokeStyle = trickle;
+          ctx.lineWidth = r * 1.1;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y + run); ctx.stroke();
+          const halo = ctx.createRadialGradient(p.x, p.y, r * 0.5, p.x, p.y, r * 2.4);
+          halo.addColorStop(0, rgba(BLOOD_FRESH, 0.75));
+          halo.addColorStop(1, rgba(BLOOD_FRESH, 0));
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.4, 0, TAU); ctx.fill();
+        }
+        ctx.fillStyle = WOUND;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = rgba(BLOOD_FRESH, 1);
+        ctx.lineWidth = 1.2 * u;
+        ctx.stroke();
       } else {
         const r = m.exit ? 0.016 : 0.012;
         ctx.fillStyle = C.onyx;
