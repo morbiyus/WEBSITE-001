@@ -33,9 +33,9 @@ function hero(cleanups) {
     h('div', { class: 'hero-inner container' },
       h('div', { class: 'hero-copy' },
         h('h1', { id: 'hero-title', class: 'hero-title' },
-          h('span', { class: 'hero-line' }, 'Bacarığını göstər.'),
-          h('span', { class: 'hero-line' }, 'Qazan!')),
-        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlarda rekord qır, mağazada rəqəmsal oyunları seç və sifarişini profilindən izlə.'),
+          h('span', { class: 'hero-line' }, 'Oyunun lideri.'),
+          h('span', { class: 'hero-line' }, 'Etibarın ünvanı.')),
+        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlar və PUBG Mobile UC bir ünvanda: ani çatdırılma, təhlükəsiz sifariş.'),
         h('div', { class: 'hero-actions' },
           h('a', { class: 'btn btn-primary btn-large', href: '#/katalog' }, 'Kataloqa bax'),
           h('a', { class: 'btn btn-ghost btn-large', href: '#/oyunlar' }, 'Pulsuz oyna'))),
@@ -51,7 +51,7 @@ const TABLE_GAMES = [
 function tableGamesSection(cleanups) {
   const cards = TABLE_GAMES.map(([slug, title, text]) => {
     const card = h('a', { class: 'tg-card', href: `#/oyna/${slug}` },
-      cover(`/img/covers/${slug}.svg`, ''),
+      cover(`/img/covers/${slug}.jpg`, ''),
       h('div', { class: 'tg-body' },
         h('h3', { class: 'tg-title' }, title),
         h('p', { class: 'tg-text' }, text),

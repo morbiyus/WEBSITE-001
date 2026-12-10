@@ -1,98 +1,229 @@
-import { h } from '../lib/dom.js';
+// VAZEDGAME — the catalog. #/katalog shows the platforms (PUBG Mobile first)
+// and the products of the one chosen: ?platforma=<slug> keeps the choice in
+// the address. The old ?nov=reqemsal and ?nov=pulsuz links still land in the
+// right place. #/oyunlar lists the free browser games.
+
+import { h, s } from '../lib/dom.js';
 import { loadProducts } from '../lib/catalog.js';
-import { navigate } from '../lib/router.js';
+import { tilt } from '../ui/tilt.js';
 import { productCard, emptyState, errorState, loading, pageHead } from '../ui/components.js';
+import { PLATFORMS, DEFAULT_PLATFORM, platformBySlug } from '../lib/platforms.js';
+import { ucCoin, ucShelf, UC_DESCRIPTION } from './uc.js';
 
-const KINDS = [
-  ['', 'Hamısı'],
-  ['reqemsal', 'Rəqəmsal oyunlar'],
-  ['pulsuz', 'Pulsuz oyunlar'],
-];
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function matches(p, { kind, platform, q }) {
-  if (kind === 'reqemsal' && p.kind !== 'digital') return false;
-  if (kind === 'pulsuz' && p.kind !== 'browser') return false;
-  if (platform && p.platform !== platform) return false;
-  if (q) {
-    const hay = `${p.title} ${p.summary} ${p.platform} ${p.region}`.toLocaleLowerCase('az');
-    if (!hay.includes(q.toLocaleLowerCase('az'))) return false;
-  }
-  return true;
+// ---------- tile drawings (no game artwork) ----------
+
+const glyphSvg = (...children) => s('svg', { viewBox: '0 0 48 48', class: 'platform-glyph', 'aria-hidden': 'true', focusable: 'false' }, ...children);
+
+const GLYPHS = {
+  coin: () => glyphSvg(
+    s('circle', { cx: '24', cy: '24', r: '19', class: 'glyph-metal' }),
+    s('circle', { cx: '24', cy: '24', r: '14.5', class: 'glyph-line' }),
+    s('path', { d: 'M24 14.5l2.7 6.2 6.7.6-5.1 4.4 1.5 6.6L24 28.8l-5.8 3.5 1.5-6.6-5.1-4.4 6.7-.6z', class: 'glyph-dark' })),
+  gem: () => glyphSvg(
+    s('path', { d: 'M15 9h18l10 12-19 19L5 21z', class: 'glyph-metal' }),
+    s('path', { d: 'M5 21h38M15 9l9 31M33 9l-9 31M15 9l-3 12M33 9l3 12M12 21l12-12 12 12', class: 'glyph-line' })),
+  card: () => glyphSvg(
+    s('rect', { x: '5', y: '11', width: '38', height: '26', rx: '3.5', class: 'glyph-metal' }),
+    s('path', { d: 'M5 18.5h38', class: 'glyph-line glyph-thick' }),
+    s('rect', { x: '10', y: '25', width: '8', height: '6', rx: '1.2', class: 'glyph-dark' }),
+    s('path', { d: 'M23 30h14', class: 'glyph-line' })),
+  disc: () => glyphSvg(
+    s('circle', { cx: '24', cy: '24', r: '19', class: 'glyph-metal' }),
+    s('circle', { cx: '24', cy: '24', r: '5', class: 'glyph-dark' }),
+    s('path', { d: 'M24 9.5a14.5 14.5 0 0 1 14.5 14.5M24 13.5A10.5 10.5 0 0 1 34.5 24', class: 'glyph-line' })),
+};
+
+function glyph(p) {
+  if (p.slug === 'pubg-mobile') return ucCoin({ class: 'platform-glyph' });
+  return (GLYPHS[p.glyph] || GLYPHS.coin)();
 }
 
-export async function catalogView({ query, path }) {
-  const state = {
-    kind: path === '/oyunlar' ? 'pulsuz' : (query.get('nov') || ''),
-    platform: query.get('platforma') || '',
-    q: query.get('axtar') || '',
-  };
-  const title = state.kind === 'pulsuz' ? 'Pulsuz oyunlar' : 'Kataloq';
-  const results = h('div', { class: 'catalog-results' }, loading());
+// ---------- product listings ----------
+
+function matches(p, q) {
+  if (!q) return true;
+  return `${p.title} ${p.summary} ${p.platform} ${p.region}`.toLocaleLowerCase('az').includes(q.toLocaleLowerCase('az'));
+}
+
+/** A search box over a list of products. */
+function listing(list, { id, placeholder }) {
   const count = h('p', { class: 'catalog-count', 'aria-live': 'polite' });
-  const filters = h('form', { class: 'filters', role: 'search', onSubmit: (e) => e.preventDefault() });
+  const grid = h('div', { class: 'catalog-results' });
+  const search = h('input', {
+    id, type: 'search', placeholder, autocomplete: 'off',
+    onInput: (e) => draw(e.target.value.trim()),
+  });
+  const draw = (q = '') => {
+    const shown = list.filter((p) => matches(p, q));
+    count.textContent = `${shown.length} məhsul`;
+    grid.replaceChildren(shown.length
+      ? h('div', { class: 'product-grid' }, shown.map(productCard))
+      : emptyState('Uyğun məhsul tapılmadı', 'Axtarışı dəyişin və ya təmizləyin.',
+        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { search.value = ''; draw(); search.focus(); } }, 'Axtarışı təmizlə')));
+  };
+  draw();
+  return h('div', { class: 'catalog-listing' },
+    h('form', { class: 'filters', role: 'search', onSubmit: (e) => e.preventDefault() },
+      h('div', { class: 'field field-inline field-grow' }, h('label', { for: id }, 'Axtar'), search)),
+    count, grid);
+}
+
+function freeGamesView() {
+  const results = h('div', null, loading());
   const node = h('div', { class: 'page-catalog' },
-    pageHead(title, state.kind === 'pulsuz'
-      ? 'Brauzerdə dərhal oynanan oyunlar. Qeydiyyat tələb olunmur.'
-      : 'Rəqəmsal oyunlar və pulsuz brauzer oyunları. Platforma və regiona görə süz.'),
-    h('div', { class: 'container' }, filters, count, results));
-
-  let products = [];
-
-  const syncUrl = () => {
-    const params = new URLSearchParams();
-    if (state.kind && path !== '/oyunlar') params.set('nov', state.kind);
-    if (state.platform) params.set('platforma', state.platform);
-    if (state.q) params.set('axtar', state.q);
-    const qs = params.toString();
-    history.replaceState(null, '', `#${path}${qs ? `?${qs}` : ''}`);
-  };
-
-  const draw = () => {
-    // Store first: products for sale, then the free browser games.
-    const list = products.filter((p) => matches(p, state))
-      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'digital' ? -1 : 1));
-    count.textContent = `${list.length} məhsul`;
-    results.replaceChildren(list.length
-      ? h('div', { class: 'product-grid' }, list.map(productCard))
-      : emptyState('Uyğun məhsul tapılmadı', 'Süzgəcləri dəyişin və ya axtarışı təmizləyin.',
-        h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => { Object.assign(state, { kind: '', platform: '', q: '' }); if (path === '/oyunlar') navigate('/katalog'); else { buildFilters(); syncUrl(); draw(); } } }, 'Süzgəcləri təmizlə')));
-  };
-
-  const buildFilters = () => {
-    const platforms = [...new Set(products.map((p) => p.platform))].sort((a, b) => a.localeCompare(b, 'az'));
-    const kindGroup = h('fieldset', { class: 'segmented' },
-      h('legend', { class: 'visually-hidden' }, 'Növ'),
-      KINDS.map(([value, label]) => h('label', { class: 'segmented-option' },
-        h('input', {
-          type: 'radio', name: 'kind', value, checked: state.kind === value,
-          onChange: () => {
-            if (path === '/oyunlar') return navigate(value === 'pulsuz' ? '/oyunlar' : `/katalog${value ? `?nov=${value}` : ''}`);
-            state.kind = value; syncUrl(); draw();
-          },
-        }),
-        h('span', null, label))));
-    const platformSelect = h('select', {
-      id: 'platform-filter',
-      onChange: (e) => { state.platform = e.target.value; syncUrl(); draw(); },
-    }, h('option', { value: '' }, 'Bütün platformalar'), platforms.map((p) => h('option', { value: p, selected: state.platform === p }, p)));
-    const search = h('input', {
-      id: 'catalog-search', type: 'search', placeholder: 'Oyun adı və ya platforma', value: state.q, autocomplete: 'off',
-      onInput: (e) => { state.q = e.target.value.trim(); syncUrl(); draw(); },
-    });
-    filters.replaceChildren(kindGroup,
-      h('div', { class: 'field field-inline' }, h('label', { for: 'platform-filter' }, 'Platforma'), platformSelect),
-      h('div', { class: 'field field-inline field-grow' }, h('label', { for: 'catalog-search' }, 'Axtar'), search));
-  };
-
+    pageHead('Pulsuz oyunlar', 'Brauzerdə dərhal oynanan oyunlar. Qeydiyyat tələb olunmur.'),
+    h('div', { class: 'container' }, results));
   const fill = async () => {
     try {
-      products = await loadProducts();
-      buildFilters();
-      draw();
+      const games = (await loadProducts()).filter((p) => p.kind === 'browser');
+      results.replaceChildren(listing(games, { id: 'games-search', placeholder: 'Oyunun adı' }));
     } catch (err) {
       results.replaceChildren(errorState(err, fill));
     }
   };
   fill();
-  return { node, title };
+  return { node, title: 'Pulsuz oyunlar' };
+}
+
+// ---------- the platform catalog ----------
+
+export async function catalogView({ query, path }) {
+  const legacy = query.get('nov');
+  if (path === '/oyunlar' || legacy === 'pulsuz') return freeGamesView();
+
+  const cleanups = [];
+  let panelCleanup = null;
+  let disposed = false;
+  let products = null;
+  let productsError = null;
+  let current = platformBySlug(query.get('platforma'))
+    || (legacy === 'reqemsal' ? platformBySlug('reqemsal') : null)
+    || platformBySlug(DEFAULT_PLATFORM);
+
+  const panel = h('section', { class: 'platform-panel', 'aria-labelledby': 'platform-title' });
+  const buttons = new Map();
+  const badges = new Map();
+
+  const goHome = () => h('button', {
+    type: 'button', class: 'btn btn-ghost',
+    onClick: () => select(platformBySlug(DEFAULT_PLATFORM), { focus: true }),
+  }, 'PUBG Mobile UC paketlərinə bax');
+
+  const panelHead = (p, text, action) => h('div', { class: 'platform-panel-head' },
+    h('span', { class: 'platform-panel-icon' }, glyph(p)),
+    h('div', { class: 'platform-panel-copy' },
+      h('h2', { id: 'platform-title', tabindex: '-1' }, p.slug === 'pubg-mobile' ? 'PUBG Mobile UC' : p.name),
+      text ? h('p', { class: 'platform-panel-text' }, text) : null),
+    action || null);
+
+  const soonBody = (p) => h('div', { class: 'platform-soon' },
+    h('ul', { class: 'platform-ghosts', 'aria-hidden': 'true' },
+      Array.from({ length: 4 }, () => h('li', { class: 'platform-ghost' }, glyph(p), h('span', null, p.product)))),
+    h('div', { class: 'platform-soon-copy' },
+      h('p', { class: 'platform-soon-title' }, `${p.product} tezliklə`),
+      h('p', null, `${p.name} üçün məhsullar hazırlanır. Satışa çıxanda burada görəcəksiniz.`),
+      goHome()));
+
+  const digitalBody = () => {
+    if (productsError) return errorState(productsError, fillProducts);
+    if (!products) return loading();
+    const digital = products.filter((p) => p.kind === 'digital');
+    if (!digital.length) {
+      return emptyState('Rəqəmsal oyunlar tezliklə burada olacaq',
+        'Kataloq hazırlanır. Hələlik PUBG Mobile UC paketlərini seçə və ya pulsuz oyunlarımızı oynaya bilərsiniz.', goHome());
+    }
+    return listing(digital, { id: 'digital-search', placeholder: 'Oyun adı və ya platforma' });
+  };
+
+  const renderPanel = ({ animate = true } = {}) => {
+    if (panelCleanup) panelCleanup();
+    panelCleanup = null;
+    const p = current;
+    if (p.slug === 'pubg-mobile') {
+      const shelf = ucShelf();
+      panelCleanup = shelf.cleanup;
+      panel.replaceChildren(
+        panelHead(p, UC_DESCRIPTION, h('a', { class: 'section-link', href: '#/uc' }, 'UC səhifəsi')),
+        shelf.node);
+    } else if (p.slug === 'reqemsal') {
+      panel.replaceChildren(panelHead(p, p.blurb), digitalBody());
+    } else {
+      panel.replaceChildren(panelHead(p, p.blurb), soonBody(p));
+    }
+    if (animate && !reducedMotion() && typeof panel.animate === 'function') {
+      panel.animate([
+        { opacity: 0, transform: 'perspective(1400px) rotateX(9deg) translateY(28px)' },
+        { opacity: 1, transform: 'none' },
+      ], { duration: 560, easing: 'cubic-bezier(0.2, 0.7, 0.1, 1)' });
+    }
+  };
+
+  function select(p, { focus = false } = {}) {
+    if (!p) return;
+    const changed = p !== current;
+    current = p;
+    for (const [slug, btn] of buttons) btn.setAttribute('aria-pressed', String(slug === p.slug));
+    history.replaceState(null, '', `#/katalog?platforma=${p.slug}`);
+    if (changed) renderPanel();
+    if (focus) panel.querySelector('#platform-title')?.focus();
+  }
+
+  const digitalLive = () => Boolean(products && products.some((p) => p.kind === 'digital'));
+
+  const tileState = (p) => {
+    if (p.slug === 'reqemsal') return products ? (digitalLive() ? 'Satışda' : 'Tezliklə') : '';
+    return p.status === 'live' ? 'Satışda' : 'Tezliklə';
+  };
+
+  const tiles = PLATFORMS.map((p) => {
+    const badge = h('span', { class: 'platform-state' }, tileState(p));
+    const btn = h('button', {
+      type: 'button',
+      class: ['platform-tile', p.status === 'soon' ? 'is-soon' : null],
+      'aria-pressed': String(p === current),
+      onClick: () => select(p),
+    },
+    h('span', { class: 'platform-icon' }, glyph(p)),
+    h('span', { class: 'platform-name' }, p.name),
+    h('span', { class: 'platform-product' }, p.product),
+    badge);
+    buttons.set(p.slug, btn);
+    badges.set(p.slug, badge);
+    cleanups.push(tilt(btn, btn, { max: 12 }));
+    return h('li', null, btn);
+  });
+
+  async function fillProducts() {
+    productsError = null;
+    try {
+      products = await loadProducts();
+    } catch (err) {
+      productsError = err;
+    }
+    if (disposed) return;
+    badges.get('reqemsal').textContent = tileState(platformBySlug('reqemsal'));
+    buttons.get('reqemsal').classList.toggle('is-soon', !digitalLive());
+    if (current.slug === 'reqemsal') renderPanel({ animate: false });
+  }
+
+  const node = h('div', { class: 'page-catalog page-platforms' },
+    pageHead('Kataloq', 'Platformanı seç, məhsulu səbətə at. Yeni platformalar tezliklə əlavə olunacaq.'),
+    h('div', { class: 'container' },
+      h('ul', { class: 'platform-rail', 'aria-label': 'Platformalar' }, tiles),
+      panel));
+
+  renderPanel({ animate: false });
+  fillProducts();
+
+  return {
+    node,
+    title: 'Kataloq',
+    cleanup: () => {
+      disposed = true;
+      if (panelCleanup) panelCleanup();
+      cleanups.forEach((fn) => fn());
+    },
+  };
 }

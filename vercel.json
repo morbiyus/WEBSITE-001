@@ -23,6 +23,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "img/**/*.jpg",
+      "use": "@vercel/static"
+    },
+    {
       "src": "favicon.svg",
       "use": "@vercel/static"
     },

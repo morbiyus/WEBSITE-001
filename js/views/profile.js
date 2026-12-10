@@ -31,7 +31,7 @@ function gamesList(rooms) {
   }
   return h('ul', { class: 'game-list' }, rooms.map((r) => h('li', null,
     h('a', { class: 'game-list-row', href: `#/oyna/${r.game}?otaq=${r.id}` },
-      cover(`/img/covers/${r.game}.svg`, '', { class: 'cover-thumb' }),
+      cover(`/img/covers/${r.game}.jpg`, '', { class: 'cover-thumb' }),
       h('span', { class: 'order-row-main' },
         h('span', { class: 'order-row-title' }, `${GAME_TITLES[r.game] || r.game}${r.opponent ? `: ${r.opponent} ilə` : ''}`),
         h('span', { class: 'order-row-meta' }, `Otaq ${r.code}, ${formatDate(r.updatedAt)}`)),

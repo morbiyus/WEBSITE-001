@@ -20,6 +20,16 @@ export function ensureDefs() {
       s('radialGradient', { id: 'vg-checker-ivory', cx: '0.38', cy: '0.32', r: '0.75' },
         stop('0', '#FFFDF6'), stop('0.7', '#E8DCC0'), stop('1', '#BFAE8A')),
       s('radialGradient', { id: 'vg-checker-ebony', cx: '0.38', cy: '0.32', r: '0.75' },
-        stop('0', '#4A4036'), stop('0.7', '#1B1713'), stop('1', '#000000'))));
+        stop('0', '#4A4036'), stop('0.7', '#1B1713'), stop('1', '#000000')),
+      // The UC coin (js/views/uc.js): a bright milled rim, a bevel that
+      // falls into a warm amber face, and raised letters lit from above.
+      s('linearGradient', { id: 'vg-uc-rim', x1: '0.15', y1: '0', x2: '0.85', y2: '1' },
+        stop('0', '#FFF4C2'), stop('0.22', '#F2C64B'), stop('0.5', '#B87A16'), stop('0.74', '#F6D66E'), stop('1', '#7E4C0A')),
+      s('linearGradient', { id: 'vg-uc-bevel', x1: '0.2', y1: '1', x2: '0.8', y2: '0' },
+        stop('0', '#FFE9A0'), stop('0.45', '#D99A26'), stop('1', '#6E3F07')),
+      s('radialGradient', { id: 'vg-uc-face', cx: '0.4', cy: '0.34', r: '0.72' },
+        stop('0', '#FFE07A'), stop('0.42', '#F2AE2E'), stop('0.8', '#C9741A'), stop('1', '#9A520D')),
+      s('linearGradient', { id: 'vg-uc-letter', x1: '0', y1: '0', x2: '0', y2: '1' },
+        stop('0', '#FFFEF4'), stop('0.45', '#FFF0B8'), stop('0.75', '#F7D46A'), stop('1', '#DDA32E'))));
   document.body.appendChild(defs);
 }

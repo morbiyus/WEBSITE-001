@@ -45,14 +45,29 @@ const xLabel = (secs) => `Sifarişdən imtina et: ${secs} saniyə qalıb`;
 
 // ---------- the coin ----------
 
-/** A gold coin stamped "UC" (drawn here; no game artwork). */
+// Twenty rays fan out of the centre of the face.
+const UC_RAYS = Array.from({ length: 20 }, (_, i) => {
+  const a = (i / 20) * Math.PI * 2;
+  const p = (t) => `${(50 + 37 * Math.cos(t)).toFixed(2)} ${(50 + 37 * Math.sin(t)).toFixed(2)}`;
+  return `M50 50L${p(a - 0.06)}L${p(a + 0.06)}Z`;
+}).join('');
+// The letters are drawn as strokes, so they look the same in every browser.
+const UC_LETTERS = 'M29.5 38.5V53.5a7.75 7.75 0 0 0 15.5 0V38.5M72.4 43.6A10.5 10.5 0 1 0 72.4 58.4';
+const UC_SPARK = 'M76 15l1.7 5.6 5.6 1.7-5.6 1.7L76 29.6l-1.7-5.6-5.6-1.7 5.6-1.7z';
+
+/** A minted gold coin with raised "UC" letters (drawn here; no game artwork). */
 export function ucCoin(props = {}) {
   return s('svg', { viewBox: '0 0 100 100', class: ['uc-coin', props.class], 'aria-hidden': 'true', focusable: 'false' },
     s('circle', { cx: '50', cy: '50', r: '48', class: 'uc-coin-rim' }),
-    s('circle', { cx: '50', cy: '50', r: '44', class: 'uc-coin-mill' }),
-    s('circle', { cx: '50', cy: '50', r: '37', class: 'uc-coin-face' }),
+    s('circle', { cx: '50', cy: '50', r: '45.4', class: 'uc-coin-mill' }),
+    s('circle', { cx: '50', cy: '50', r: '41.5', class: 'uc-coin-bevel' }),
+    s('circle', { cx: '50', cy: '50', r: '37.5', class: 'uc-coin-face' }),
+    s('path', { d: UC_RAYS, class: 'uc-coin-rays' }),
+    s('circle', { cx: '50', cy: '50', r: '37.5', class: 'uc-coin-groove' }),
+    s('path', { d: UC_LETTERS, class: 'uc-coin-letters-shadow' }),
+    s('path', { d: UC_LETTERS, class: 'uc-coin-letters' }),
     s('circle', { cx: '50', cy: '50', r: '48', class: 'uc-coin-shine' }),
-    s('text', { x: '50', y: '61', 'text-anchor': 'middle', class: 'uc-coin-text' }, 'UC'));
+    s('path', { d: UC_SPARK, class: 'uc-coin-spark' }));
 }
 
 /** The hero coin has real thickness: two faces and a stack of edge discs. */
@@ -413,6 +428,53 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
       formState(summary);
       el.showModal();
     },
+  };
+}
+
+// ---------- the shelf in the catalog ----------
+
+/**
+ * The UC packages on their own, for the catalog page: add to the cart here,
+ * confirm the order on the UC page (the cart is shared).
+ */
+export function ucShelf() {
+  let packages = [];
+  let loaded = false;
+  let disposed = false;
+  const grid = h('div', { class: 'uc-packs-box' }, loading('Paketlər yüklənir...'));
+  const bar = h('div', { class: 'uc-shelf-bar-box', 'aria-live': 'polite' });
+
+  const render = () => {
+    if (!loaded || disposed) return;
+    rerender(grid, () => (packages.length
+      ? h('ul', { class: 'uc-pack-grid' }, packages.map(packCard))
+      : emptyState('UC paketləri tezliklə burada olacaq', 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
+    const { total, count } = cartTotals(getCart(), packages);
+    bar.replaceChildren(count
+      ? h('div', { class: 'uc-shelf-bar' },
+        h('span', null, `Səbətdə ${count} paket: `, h('strong', { class: 'price' }, formatPrice(total))),
+        h('a', { class: 'btn btn-primary btn-small', href: '#/uc' }, 'Səbətə keç'))
+      : '');
+  };
+
+  const load = async () => {
+    grid.replaceChildren(loading('Paketlər yüklənir...'));
+    try {
+      const data = await get('/api/uc');
+      if (disposed) return;
+      packages = Array.isArray(data.packages) ? data.packages : [];
+      loaded = true;
+      render();
+    } catch (err) {
+      if (!disposed) grid.replaceChildren(errorState(err, load));
+    }
+  };
+
+  const off = onCartChange(render);
+  load();
+  return {
+    node: h('div', { class: 'uc-shelf' }, grid, bar),
+    cleanup: () => { disposed = true; off(); },
   };
 }
 

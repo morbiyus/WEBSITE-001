@@ -70,13 +70,16 @@ test('vercel.json builds and routes every API function, and nothing else', () =>
 test('static assets the page needs are included in the deployment', () => {
   const config = JSON.parse(read('vercel.json'));
   const globs = config.builds.filter((b) => b.use === '@vercel/static').map((b) => b.src);
-  for (const g of ['index.html', 'css/*.css', 'js/**/*.js', 'fonts/*', 'img/**/*.svg', 'favicon.svg']) {
+  for (const g of ['index.html', 'css/*.css', 'js/**/*.js', 'fonts/*', 'img/**/*.svg', 'img/**/*.jpg', 'favicon.svg']) {
     assert.ok(globs.includes(g), `${g} is deployed`);
   }
   assert.ok(existsSync(root + 'fonts/archivo-latin-standard-normal.woff2'));
   assert.ok(existsSync(root + 'fonts/archivo-latin-ext-standard-normal.woff2'));
   assert.ok(existsSync(root + 'fonts/Archivo-OFL.txt'), 'font license ships with the font');
   for (const slug of ['snake', 'klikleyici', 'yaddas']) assert.ok(existsSync(root + `img/covers/${slug}.svg`));
+  for (const slug of ['snake', 'klikleyici', 'yaddas', 'sahmat', 'nerd', 'domino', 'human-anatomy-aze']) {
+    assert.ok(existsSync(root + `img/covers/${slug}.jpg`), `img/covers/${slug}.jpg exists`);
+  }
 });
 
 test('security headers are configured for every route, with a strict CSP', () => {
@@ -160,7 +163,7 @@ test('the eagle mark is identical in the UI, /img/eagle.svg and the favicon', as
 test('every cover image referenced by a migration exists', () => {
   const files = readdirSync(root + 'supabase/migrations').filter((f) => f.endsWith('.sql'));
   for (const f of files) {
-    for (const [, path] of read(`supabase/migrations/${f}`).matchAll(/'(\/img\/[a-z0-9/_-]+\.svg)'/g)) {
+    for (const [, path] of read(`supabase/migrations/${f}`).matchAll(/'(\/img\/[a-z0-9/_-]+\.(?:svg|jpg))'/g)) {
       assert.ok(existsSync(root + path.slice(1)), `${f}: ${path} is missing`);
     }
   }
