@@ -1,5 +1,6 @@
 // VAZEDGAME — Yaddaş: find the 8 pairs in as few moves as possible.
-import { h, s } from '../lib/dom.js';
+// Each card is a real two-sided card that turns over in 3D.
+import { h, s, eagle } from '../lib/dom.js';
 import { readBest, writeBest } from './storage.js';
 
 const BEST_KEY = 'vg_memory_best';
@@ -66,7 +67,11 @@ export function mountMemory(root) {
     const symbols = shuffle([...Object.keys(SYMBOLS), ...Object.keys(SYMBOLS)]);
     cards = symbols.map((symbol, i) => {
       const btn = h('button', { type: 'button', class: 'memory-card', 'aria-label': `Kart ${i + 1}, bağlı` },
-        h('span', { class: 'memory-face' }, s('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, s('path', { d: SYMBOLS[symbol] }))));
+        h('span', { class: 'memory-inner' },
+          h('span', { class: 'memory-back' }, h('span', { class: 'memory-crest' }, eagle())),
+          h('span', { class: 'memory-face' },
+            s('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, s('path', { d: SYMBOLS[symbol] })))));
+      btn.style.setProperty('--deal', String(i));
       const card = { symbol, btn, done: false, index: i };
       btn.addEventListener('click', () => flip(card));
       return card;
@@ -97,14 +102,15 @@ export function mountMemory(root) {
       return;
     }
     locked = true;
+    setTimeout(() => [a, b].forEach((c) => c.btn.classList.add('is-miss')), 420);
     setTimeout(() => {
       [a, b].forEach((c) => {
-        c.btn.classList.remove('is-open');
+        c.btn.classList.remove('is-open', 'is-miss');
         c.btn.setAttribute('aria-label', `Kart ${c.index + 1}, bağlı`);
       });
       open = [];
       locked = false;
-    }, 800);
+    }, 1000);
   }
 
   function win() {

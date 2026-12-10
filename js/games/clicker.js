@@ -4,6 +4,7 @@ import { readBest, writeBest } from './storage.js';
 
 const DURATION = 30;
 const BEST_KEY = 'vg_clicker_best';
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mountClicker(root) {
   let score = 0;
@@ -15,15 +16,19 @@ export function mountClicker(root) {
   const scoreEl = h('output', { class: 'stat-value' }, '0');
   const timeEl = h('output', { class: 'stat-value' }, String(DURATION));
   const bestEl = h('output', { class: 'stat-value' }, String(best));
-  const target = h('button', { type: 'button', class: 'clicker-target', 'aria-label': 'Hədəf', hidden: true }, eagle());
+  const target = h('button', { type: 'button', class: 'clicker-target', 'aria-label': 'Hədəf', hidden: true },
+    h('span', { class: 'clicker-medal' }, eagle()));
   const overlay = h('div', { class: 'game-overlay' });
-  const field = h('div', { class: 'clicker-field' }, target, overlay);
+  const timebar = h('span', { class: 'clicker-timebar', 'aria-hidden': 'true' }, h('span'));
+  const fxLayer = h('div', { class: 'clicker-fx-layer', 'aria-hidden': 'true' });
+  const field = h('div', { class: 'clicker-field' }, timebar, fxLayer, target, overlay);
+  const fxTimers = new Set();
   const startBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => start() }, 'Başla');
 
   root.append(
     h('div', { class: 'game-bar' },
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Xal'), scoreEl),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Vaxt'), timeEl),
+      h('div', { class: 'stat stat-time' }, h('span', { class: 'stat-label' }, 'Vaxt'), timeEl),
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Rekord'), bestEl),
       h('div', { class: 'game-buttons' }, startBtn)),
     h('div', { class: 'game-stage game-stage-wide' }, field));
@@ -45,6 +50,36 @@ export function mountClicker(root) {
     target.style.height = `${size}px`;
     target.style.left = `${Math.round(Math.random() * maxX)}px`;
     target.style.top = `${Math.round(Math.random() * maxY)}px`;
+    if (!calm()) {
+      target.classList.remove('is-spawn');
+      void target.offsetWidth; // restart the pop-in
+      target.classList.add('is-spawn');
+    }
+  }
+
+  // A ring and a floating score where the click landed.
+  function effect(x, y, text, kind) {
+    if (calm()) return;
+    const fx = h('span', { class: ['clicker-fx', `is-${kind}`] },
+      h('span', { class: 'clicker-ring' }), h('span', { class: 'clicker-pop' }, text));
+    fx.style.left = `${Math.round(x)}px`;
+    fx.style.top = `${Math.round(y)}px`;
+    fxLayer.appendChild(fx);
+    const id = setTimeout(() => { fx.remove(); fxTimers.delete(id); }, 760);
+    fxTimers.add(id);
+  }
+
+  function pointIn(e, el) {
+    const box = field.getBoundingClientRect();
+    if (e.detail > 0 && (e.clientX || e.clientY)) return [e.clientX - box.left, e.clientY - box.top];
+    const r = el.getBoundingClientRect(); // keyboard press: the middle of the element
+    return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+  }
+
+  function showTime() {
+    timeEl.textContent = String(left);
+    timebar.style.setProperty('--left', String(left / DURATION));
+    timeEl.parentElement.classList.toggle('is-low', playing && left <= 5);
   }
 
   function start() {
@@ -53,7 +88,7 @@ export function mountClicker(root) {
     left = DURATION;
     playing = true;
     scoreEl.textContent = '0';
-    timeEl.textContent = String(left);
+    showTime();
     overlay.hidden = true;
     target.hidden = false;
     startBtn.textContent = 'Yenidən başla';
@@ -61,7 +96,7 @@ export function mountClicker(root) {
     target.focus();
     timer = setInterval(() => {
       left -= 1;
-      timeEl.textContent = String(left);
+      showTime();
       if (left <= 0) finish();
     }, 1000);
   }
@@ -70,6 +105,7 @@ export function mountClicker(root) {
     clearInterval(timer);
     playing = false;
     target.hidden = true;
+    showTime();
     const record = score > best;
     if (record) {
       best = score;
@@ -90,14 +126,20 @@ export function mountClicker(root) {
     if (!playing) return;
     score += 1;
     scoreEl.textContent = String(score);
+    effect(...pointIn(e, target), '+1', 'hit');
     moveTarget();
   });
   field.addEventListener('click', (e) => {
-    if (!playing || e.target !== field) return;
+    if (!playing || target.contains(e.target) || overlay.contains(e.target)) return;
     score = Math.max(0, score - 1);
     scoreEl.textContent = String(score);
+    effect(...pointIn(e, field), '−1', 'miss');
   });
 
   showIntro();
-  return () => clearInterval(timer);
+  showTime();
+  return () => {
+    clearInterval(timer);
+    fxTimers.forEach((id) => clearTimeout(id));
+  };
 }
