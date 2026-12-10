@@ -42,6 +42,14 @@ export const STORE_ERRORS = {
   GAME_NOT_ACTIVE: [409, 'Bu oyun hazırda aktiv deyil.'],
   CLAIM_TOO_EARLY: [409, 'Rəqibə gediş üçün daha çox vaxt verilir.'],
   ONLINE_UNAVAILABLE: [503, 'Onlayn oyunlar müvəqqəti əlçatan deyil.'],
+  INVALID_PUBG_ID: [400, 'PUBG Mobile ID yalnız rəqəmlərdən ibarət olmalıdır (5–20 rəqəm).'],
+  INVALID_EMAIL: [400, 'E-poçt ünvanını düzgün yazın, məsələn: ad@gmail.com.'],
+  INVALID_PHONE: [400, 'Mobil nömrəni düzgün yazın, məsələn: +994 50 123 45 67.'],
+  INVALID_CART: [400, 'Səbət boşdur və ya düzgün deyil. Paketləri yenidən seçin.'],
+  UC_PACKAGE_UNAVAILABLE: [409, 'Səbətdəki paketlərdən biri artıq satışda deyil. Səhifəni yeniləyin.'],
+  TOO_MANY_ORDERS: [429, 'Qısa müddətdə çox sifariş verildi. Bir neçə dəqiqə sonra yenidən cəhd edin.'],
+  WITHDRAW_CLOSED: [409, '15 saniyəlik imtina müddəti bitib. Sifarişi dəyişmək üçün satıcı sizinlə əlaqə saxlayanda bildirin.'],
+  INVALID_PRICE: [400, 'Qiymət düzgün deyil. 0-dan böyük rəqəm yazın.'],
 };
 
 export function storeError(code) {
@@ -142,6 +150,57 @@ export function adminOrder(row) {
     customerUsername: row.customer_username || '',
   };
 }
+
+const ucItems = (items) => (Array.isArray(items) ? items : []).map((i) => ({
+  uc: toNumber(i && i.uc), qty: toNumber(i && i.qty), price: toNumber(i && i.price),
+}));
+
+/** A UC order as its customer sees it (no contact data: the browser already has it). */
+export function publicUcOrder(row) {
+  return {
+    id: row.id,
+    orderNo: row.order_no,
+    status: row.status,
+    items: ucItems(row.items),
+    totalUc: toNumber(row.total_uc),
+    total: toNumber(row.total),
+    currency: row.currency || 'AZN',
+    pubgId: row.pubg_id || '',
+    adminNote: row.admin_note || '',
+    cancelUntil: row.cancel_until,
+    createdAt: row.created_at,
+    serverNow: row.server_now,
+  };
+}
+
+export function adminUcOrder(row) {
+  return {
+    id: row.id,
+    orderNo: row.order_no,
+    status: row.status,
+    pubgId: row.pubg_id,
+    email: row.email,
+    phone: row.phone,
+    items: ucItems(row.items),
+    totalUc: toNumber(row.total_uc),
+    total: toNumber(row.total),
+    currency: row.currency || 'AZN',
+    adminNote: row.admin_note || '',
+    createdAt: row.created_at,
+    statusChangedAt: row.status_changed_at,
+  };
+}
+
+export function ucPackage(row) {
+  return {
+    uc: toNumber(row.uc),
+    price: toNumber(row.price),
+    sourcePrice: row.source_price === null || row.source_price === undefined ? null : toNumber(row.source_price),
+    isActive: row.is_active !== false,
+  };
+}
+
+export const UC_PACKAGE_COLUMNS = 'uc,price,source_price,is_active';
 
 export const PRODUCT_COLUMNS =
   'id,slug,title,summary,description,kind,platform,region,price,currency,availability,cover_url,is_published,sort_order,updated_at';

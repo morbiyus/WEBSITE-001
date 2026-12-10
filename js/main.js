@@ -13,6 +13,7 @@ import { orderView } from './views/order.js';
 import { adminView } from './views/admin.js';
 import { howItWorksView, privacyView } from './views/info.js';
 import { playView } from './views/play.js';
+import { ucView, resumeUcOrders } from './views/uc.js';
 import { notFoundView } from './views/notfound.js';
 
 route(/^\/$/, homeView);
@@ -27,6 +28,7 @@ route(/^\/sifaris\/([0-9a-f-]{36})$/, orderView);
 route(/^\/admin$/, adminView);
 route(/^\/nece-isleyir$/, howItWorksView);
 route(/^\/mexfilik$/, privacyView);
+route(/^\/uc$/, ucView);
 route(null, () => notFoundView());
 
 ensureDefs();
@@ -35,3 +37,4 @@ mountHeader(document.getElementById('site-header'));
 mountFooter(document.getElementById('site-footer'));
 restoreSession();
 start();
+resumeUcOrders();

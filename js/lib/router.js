@@ -17,12 +17,12 @@ const motionOK = () => typeof Element.prototype.animate === 'function'
 /** Home is 0, lists are 1, a single product, game, order or form is 2. */
 function depth(path) {
   if (path === '/') return 0;
-  if (/^\/(katalog|oyunlar|nece-isleyir|mexfilik)$/.test(path)) return 1;
+  if (/^\/(katalog|oyunlar|uc|nece-isleyir|mexfilik)$/.test(path)) return 1;
   return 2;
 }
 const isAuth = (path) => path === '/giris' || path === '/qeydiyyat';
 const isPlay = (path) => path.startsWith('/oyna/');
-const ORDER = ['/', '/katalog', '/oyunlar', '/nece-isleyir', '/mexfilik'];
+const ORDER = ['/', '/katalog', '/oyunlar', '/uc', '/nece-isleyir', '/mexfilik'];
 
 /** Which 3D move takes the visitor from one page to the next. */
 export function pickTransition(from, to) {

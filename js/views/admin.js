@@ -77,6 +77,206 @@ function ordersPanel() {
   return h('div', null, filters, list);
 }
 
+// ---------- PUBG Mobile UC ----------
+const ucItems = (items) => items.map((i) => `${i.uc} UC × ${i.qty}`).join(', ');
+const toNumber = (value) => {
+  const n = Number(String(value).trim().replace(',', '.'));
+  return String(value).trim() && Number.isFinite(n) ? n : null;
+};
+/** 30% over the PrisonShop.az price, in whole qəpik (same rounding as the database). */
+const plus30 = (source) => Math.round((Math.round(source * 100) * 130) / 100) / 100;
+
+function copyButton(text, label) {
+  return h('button', {
+    type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': label,
+    onClick: async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Kopyalandı.', { tone: 'success' });
+      } catch {
+        toast('Kopyalamaq alınmadı. Mətni əl ilə seçin.', { tone: 'error' });
+      }
+    },
+  }, 'Kopyala');
+}
+
+function ucOrderItem(o, onSaved) {
+  const status = select(`ucst-${o.id}`, Object.entries(ORDER_STATUS).map(([v, s]) => [v, s.label]), o.status);
+  const note = h('textarea', { id: `ucnote-${o.id}`, rows: '2', maxlength: '500', placeholder: 'Müştəriyə görünən qeyd: ödəniş qaydası, yükləmə vaxtı...' });
+  note.value = o.adminNote || '';
+  const save = h('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Yadda saxla');
+  const fact = (term, ...value) => h('div', null, h('dt', null, term), h('dd', null, ...value));
+  return h('li', { class: 'admin-order' },
+    h('details', null,
+      h('summary', null,
+        h('span', { class: 'admin-order-no' }, `UC #${o.orderNo}`),
+        h('span', { class: 'admin-order-title' }, `${o.totalUc} UC: ${ucItems(o.items)}`),
+        h('span', { class: 'admin-order-customer' }, o.phone),
+        h('span', { class: 'price' }, formatPrice(o.total)),
+        statusBadge(o.status)),
+      h('div', { class: 'admin-order-body' },
+        h('dl', { class: 'facts' },
+          fact('PUBG Mobile ID', h('strong', { class: 'uc-admin-id' }, o.pubgId), ' ', copyButton(o.pubgId, `PUBG Mobile ID ${o.pubgId} kopyala`)),
+          fact('E-poçt', h('a', { href: `mailto:${o.email}` }, o.email)),
+          fact('Mobil nömrə', h('a', { href: `tel:${o.phone}` }, o.phone)),
+          fact('Paketlər', o.items.map((i) => h('span', { class: 'uc-admin-line' }, `${i.uc} UC × ${i.qty}: ${formatPrice(i.price * i.qty)}`))),
+          fact('Cəmi', `${o.totalUc} UC, ${formatPrice(o.total)}`),
+          fact('Tarix', formatDateTime(o.createdAt))),
+        h('form', {
+          class: 'admin-order-form',
+          onSubmit: async (e) => {
+            e.preventDefault();
+            save.disabled = true;
+            try {
+              await post('/api/admin', { action: 'uc-set-status', id: o.id, status: status.value, note: note.value });
+              toast(`UC sifarişi #${o.orderNo} yeniləndi.`, { tone: 'success' });
+              onSaved();
+            } catch (err) {
+              toast(err.message, { tone: 'error' });
+              save.disabled = false;
+            }
+          },
+        },
+        h('div', { class: 'field' }, h('label', { for: `ucst-${o.id}` }, 'Status'), status),
+        h('div', { class: 'field' }, h('label', { for: `ucnote-${o.id}` }, 'Satıcının qeydi'), note),
+        save))));
+}
+
+function ucOrdersPanel() {
+  const list = h('div', null, loading());
+  let filter = '';
+  const load = async () => {
+    list.replaceChildren(loading());
+    try {
+      const data = await get(`/api/admin?view=uc-orders${filter ? `&status=${filter}` : ''}`);
+      const orders = data.orders || [];
+      list.replaceChildren(orders.length
+        ? h('ul', { class: 'admin-orders' }, orders.map((o) => ucOrderItem(o, load)))
+        : emptyState('UC sifarişi yoxdur', filter ? 'Bu statusda sifariş tapılmadı.' : 'Müştəri 15 saniyəlik imtina müddətini keçən kimi sifariş burada görünəcək.'));
+    } catch (err) {
+      list.replaceChildren(errorState(err, load));
+    }
+  };
+  const filters = h('fieldset', { class: 'segmented' }, h('legend', { class: 'visually-hidden' }, 'Status'),
+    STATUS_FILTERS.map(([value, label]) => h('label', { class: 'segmented-option' },
+      h('input', { type: 'radio', name: 'uc-order-status', value, checked: value === filter, onChange: () => { filter = value; load(); } }),
+      h('span', null, label))));
+  const refresh = h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => load() }, 'Yenilə');
+  load();
+  return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refresh), list);
+}
+
+function ucPriceRow(p, onSaved) {
+  const name = `${p.uc} UC`;
+  const price = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: satış qiyməti, AZN` });
+  price.value = p.price.toFixed(2);
+  const source = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: PrisonShop.az qiyməti, AZN` });
+  source.value = p.sourcePrice === null ? '' : p.sourcePrice.toFixed(2);
+  const active = h('input', { type: 'checkbox', class: 'uc-price-check', 'aria-label': `${name} satışdadır`, checked: p.isActive });
+  const markup = h('span', { class: 'uc-markup' });
+  const showMarkup = () => {
+    const a = toNumber(price.value);
+    const b = toNumber(source.value);
+    markup.textContent = a && b ? `${a >= b ? '+' : ''}${Math.round((a / b - 1) * 100)}%` : '—';
+  };
+  price.addEventListener('input', showMarkup);
+  source.addEventListener('input', showMarkup);
+  showMarkup();
+  const save = h('button', { type: 'button', class: 'btn btn-primary btn-small' }, 'Yadda saxla');
+  save.addEventListener('click', async () => {
+    save.disabled = true;
+    try {
+      await post('/api/admin', { action: 'uc-save-package', uc: p.uc, price: price.value, sourcePrice: source.value, isActive: active.checked });
+      toast(`${name} yeniləndi.`, { tone: 'success' });
+      onSaved();
+    } catch (err) {
+      toast(err.message, { tone: 'error' });
+      save.disabled = false;
+    }
+  });
+  return h('tr', { class: p.isActive ? null : 'is-muted' },
+    h('th', { scope: 'row' }, name),
+    h('td', null, source),
+    h('td', null, h('div', { class: 'uc-price-cell' }, price,
+      h('button', {
+        type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': `${name}: PrisonShop qiymətinin 30% artığını yaz`,
+        onClick: () => {
+          const b = toNumber(source.value);
+          if (!b) {
+            toast('Əvvəlcə PrisonShop.az qiymətini yazın.', { tone: 'error' });
+            return;
+          }
+          price.value = plus30(b).toFixed(2);
+          showMarkup();
+        },
+      }, '+30%'))),
+    h('td', null, markup),
+    h('td', null, active),
+    h('td', null, save));
+}
+
+function ucNewPackageForm(onSaved) {
+  const uc = h('input', { id: 'ucn-uc', inputmode: 'numeric', required: true, placeholder: '660' });
+  const source = h('input', { id: 'ucn-src', inputmode: 'decimal', placeholder: '16.76' });
+  const price = h('input', { id: 'ucn-price', inputmode: 'decimal', required: true, placeholder: '21.79' });
+  source.addEventListener('input', () => {
+    const b = toNumber(source.value);
+    if (b) price.value = plus30(b).toFixed(2);
+  });
+  const save = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Paket əlavə et');
+  return h('form', {
+    class: 'uc-new-package',
+    onSubmit: async (e) => {
+      e.preventDefault();
+      const amount = Number(uc.value.trim());
+      if (!Number.isInteger(amount) || amount < 1) {
+        toast('UC miqdarını tam rəqəmlə yazın, məsələn: 660.', { tone: 'error' });
+        uc.focus();
+        return;
+      }
+      save.disabled = true;
+      try {
+        await post('/api/admin', { action: 'uc-save-package', uc: amount, price: price.value, sourcePrice: source.value, isActive: true });
+        toast(`${amount} UC paketi əlavə olundu.`, { tone: 'success' });
+        onSaved();
+      } catch (err) {
+        toast(err.message, { tone: 'error' });
+        save.disabled = false;
+      }
+    },
+  },
+  h('h2', { class: 'uc-admin-subtitle' }, 'Yeni paket'),
+  h('div', { class: 'form-grid' },
+    h('div', { class: 'field' }, h('label', { for: 'ucn-uc' }, 'UC miqdarı'), uc),
+    h('div', { class: 'field' }, h('label', { for: 'ucn-src' }, 'PrisonShop.az qiyməti (AZN)'), source),
+    h('div', { class: 'field' }, h('label', { for: 'ucn-price' }, 'Satış qiyməti (AZN)'), price,
+      h('p', { class: 'field-hint' }, 'PrisonShop qiymətini yazanda 30% artığı avtomatik hesablanır.'))),
+  h('div', { class: 'form-actions' }, save));
+}
+
+function ucPricesPanel() {
+  const holder = h('div', null, loading());
+  const load = async () => {
+    holder.replaceChildren(loading());
+    try {
+      const data = await get('/api/admin?view=uc-packages');
+      const packages = data.packages || [];
+      holder.replaceChildren(
+        h('p', { class: 'hint uc-admin-hint' }, 'Müştəri yalnız satış qiymətini görür. "+30%" PrisonShop.az qiymətinin 30% artığını yazır; sonra sətirdə "Yadda saxla" düyməsini basın. Satışda olmayan paket UC səhifəsində görünmür.'),
+        packages.length
+          ? h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table uc-price-table' },
+            h('thead', null, h('tr', null, ['Paket', 'PrisonShop.az', 'Satış qiyməti', 'Fərq', 'Satışda', ''].map((t) => h('th', { scope: 'col' }, t)))),
+            h('tbody', null, packages.map((p) => ucPriceRow(p, load)))))
+          : emptyState('UC paketi yoxdur', 'Aşağıdan ilk paketi əlavə edin.'),
+        ucNewPackageForm(load));
+    } catch (err) {
+      holder.replaceChildren(errorState(err, load));
+    }
+  };
+  load();
+  return holder;
+}
+
 // ---------- products ----------
 function productForm(product, onDone) {
   const p = product || { kind: 'digital', availability: 'available', price: 0, isPublished: false, sortOrder: 100 };
@@ -180,14 +380,19 @@ export async function adminView({ query }) {
   if (!user) return null;
   if (!user.isAdmin) return notFoundView();
 
-  const tab = query.get('bolme') === 'mehsullar' ? 'products' : 'orders';
+  const TABS = [
+    ['orders', 'Sifarişlər', '#/admin', ordersPanel],
+    ['uc', 'UC sifarişləri', '#/admin?bolme=uc', ucOrdersPanel],
+    ['uc-qiymet', 'UC qiymətləri', '#/admin?bolme=uc-qiymet', ucPricesPanel],
+    ['mehsullar', 'Məhsullar', '#/admin?bolme=mehsullar', productsPanel],
+  ];
+  const current = TABS.find(([key]) => key === query.get('bolme')) || TABS[0];
   const tabs = h('nav', { class: 'tabs', 'aria-label': 'Admin bölmələri' },
-    h('a', { href: '#/admin', 'aria-current': tab === 'orders' ? 'page' : null }, 'Sifarişlər'),
-    h('a', { href: '#/admin?bolme=mehsullar', 'aria-current': tab === 'products' ? 'page' : null }, 'Məhsullar'));
+    TABS.map(([key, label, href]) => h('a', { href, 'aria-current': key === current[0] ? 'page' : null }, label)));
   return {
     title: 'Admin',
     node: h('div', { class: 'page-admin' },
-      pageHead('Admin paneli', 'Sifarişlərin statusunu dəyiş və kataloqu idarə et.'),
-      h('div', { class: 'container' }, tabs, tab === 'orders' ? ordersPanel() : productsPanel())),
+      pageHead('Admin paneli', 'Sifarişlərin statusunu dəyiş, UC qiymətlərini və kataloqu idarə et.'),
+      h('div', { class: 'container' }, tabs, current[3]())),
   };
 }

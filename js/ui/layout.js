@@ -4,10 +4,12 @@ import { getSession, onSessionChange, displayName, setUser } from '../lib/sessio
 import { post } from '../lib/api.js';
 import { navigate, currentPath } from '../lib/router.js';
 import { toast } from './toast.js';
+import { getCart, onCartChange } from '../lib/cart.js';
 
 const NAV = [
   ['#/katalog', 'Kataloq', '/katalog'],
   ['#/oyunlar', 'Pulsuz oyunlar', '/oyunlar'],
+  ['#/uc', 'PUBG UC', '/uc'],
   ['#/nece-isleyir', 'Necə işləyir', '/nece-isleyir'],
 ];
 
@@ -47,6 +49,19 @@ function renderAccount(container) {
 export function mountHeader(root) {
   const account = h('div', { class: 'header-account' });
   const links = NAV.map(([href, label, path]) => h('a', { class: 'nav-link', href, dataset: { path } }, label));
+  // The UC link shows how many packages are in the cart.
+  const ucLink = links.find((a) => a.dataset.path === '/uc');
+  const badge = h('span', { class: 'nav-badge', hidden: true, 'aria-hidden': 'true' });
+  ucLink.appendChild(badge);
+  const showCount = (lines) => {
+    const n = lines.reduce((sum, l) => sum + l.qty, 0);
+    badge.textContent = String(n);
+    badge.hidden = !n;
+    if (n) ucLink.setAttribute('aria-label', `PUBG UC, səbətdə ${n} paket`);
+    else ucLink.removeAttribute('aria-label');
+  };
+  onCartChange(showCount);
+  showCount(getCart());
   const nav = h('nav', { class: 'header-nav', id: 'site-nav', 'aria-label': 'Əsas menyu' }, links, account);
   const toggle = h('button', {
     type: 'button', class: 'menu-toggle', 'aria-expanded': 'false', 'aria-controls': 'site-nav',

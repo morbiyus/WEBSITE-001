@@ -2,6 +2,18 @@ import { h, eagle } from '../lib/dom.js';
 import { tilt } from '../ui/tilt.js';
 import { loadProducts } from '../lib/catalog.js';
 import { productCard, cover, emptyState, errorState, loading } from '../ui/components.js';
+import { ucCoin, UC_DESCRIPTION } from './uc.js';
+
+/** PUBG Mobile UC: one wide band that leads to the UC page. */
+function ucSection() {
+  return h('section', { class: 'section container', 'aria-labelledby': 'uc-promo-title' },
+    h('a', { class: 'uc-promo', href: '#/uc' },
+      h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, ucCoin(), ucCoin(), ucCoin()),
+      h('span', { class: 'uc-promo-copy' },
+        h('h2', { id: 'uc-promo-title' }, 'PUBG Mobile UC'),
+        h('span', { class: 'uc-promo-text' }, UC_DESCRIPTION)),
+      h('span', { class: 'btn btn-primary uc-promo-cta' }, 'UC paketlərinə bax')));
+}
 
 /** The eagle in 3D: stacked layers give it depth, the pointer turns it. */
 function eagle3d() {
@@ -101,7 +113,7 @@ export async function homeView() {
   const cleanups = [];
   const steps = stepsSection();
   const content = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()), steps);
-  const node = h('div', { class: 'page-home' }, hero(cleanups), tableGamesSection(cleanups), content);
+  const node = h('div', { class: 'page-home' }, hero(cleanups), tableGamesSection(cleanups), ucSection(), content);
 
   const fill = async () => {
     try {
