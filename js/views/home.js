@@ -11,8 +11,12 @@ function eagle3d() {
 }
 
 function hero(cleanups) {
-  const mark = h('div', { class: 'hero-mark' }, eagle3d());
-  cleanups.push(tilt(mark, mark.firstChild, { max: 16, baseX: 6, baseY: -14 }));
+  // A ring of gold rays and two tilted orbits turn slowly behind the eagle.
+  const body = eagle3d();
+  const orbit = (name, dots) => h('div', { class: `hero-orbit ${name}`, 'aria-hidden': 'true' }, Array.from({ length: dots }, () => h('i')));
+  const mark = h('div', { class: 'hero-mark' },
+    h('div', { class: 'hero-halo', 'aria-hidden': 'true' }), orbit('hero-orbit-a', 3), orbit('hero-orbit-b', 2), body);
+  cleanups.push(tilt(mark, body, { max: 16, baseX: 6, baseY: -14 }));
   return h('section', { class: 'hero', 'aria-labelledby': 'hero-title' },
     h('div', { class: 'hero-inner container' },
       h('div', { class: 'hero-copy' },

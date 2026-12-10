@@ -61,7 +61,7 @@
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 16px); }
 body {
-  background: var(--black);
+  background: #0B0807;
   color: var(--ivory);
   font-family: var(--font);
   font-size: 1.0625rem;
@@ -72,7 +72,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-main { flex: 1; }
+main { flex: 1; overflow-x: clip; } /* 3D moves must not widen the page */
 main:focus { outline: none; }
 img, svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 4px; }
@@ -84,6 +84,61 @@ p { max-width: 70ch; }
 :focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 ::selection { background: var(--gold); color: var(--black); }
 .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- the room behind the pages ----------
+   Garnet velvet light, a lattice of buta (paisley) in thin gold, a gold floor
+   with drifting dust (canvas, js/ui/scene.js), film grain and a vignette. */
+.ambience { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ambience > * { position: absolute; inset: 0; }
+.amb-velvet {
+  inset: -15%;
+  background:
+    radial-gradient(55% 45% at 12% 8%, rgba(110, 22, 32, 0.55), transparent 70%),
+    radial-gradient(45% 40% at 88% 12%, rgba(212, 175, 55, 0.16), transparent 72%),
+    radial-gradient(65% 55% at 74% 100%, rgba(92, 56, 24, 0.5), transparent 70%),
+    radial-gradient(40% 35% at 36% 60%, rgba(74, 18, 26, 0.4), transparent 72%),
+    linear-gradient(180deg, #170F0C 0%, #110B09 45%, #0B0807 100%);
+  animation: velvet-drift 38s ease-in-out infinite alternate;
+}
+@keyframes velvet-drift { to { transform: translate3d(3%, -2.5%, 0) scale(1.07); } }
+.amb-buta {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-width='1.1'%3E%3Cg transform='translate(6 4)'%3E%3Cpath d='M20 46C8 46 2 36 4 27C6 18 14 13 22 11C30 9 34 4 33 0C40 6 42 16 40 26C38 38 31 46 20 46Z'/%3E%3Cpath d='M20 38C13 38 10 32 12 27C14 22 20 21 23 24'/%3E%3Ccircle cx='21' cy='29' r='1.6'/%3E%3C/g%3E%3Cg transform='translate(90 92) rotate(180)'%3E%3Cpath d='M20 46C8 46 2 36 4 27C6 18 14 13 22 11C30 9 34 4 33 0C40 6 42 16 40 26C38 38 31 46 20 46Z'/%3E%3Cpath d='M20 38C13 38 10 32 12 27C14 22 20 21 23 24'/%3E%3Ccircle cx='21' cy='29' r='1.6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  background-size: 112px 112px;
+  opacity: 0.075;
+  -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 28%, #000 10%, transparent 78%);
+  mask-image: radial-gradient(ellipse 80% 65% at 50% 28%, #000 10%, transparent 78%);
+}
+.amb-scene { width: 100%; height: 100%; }
+.amb-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+}
+.amb-vignette { background: radial-gradient(ellipse 85% 75% at 50% 40%, transparent 55%, rgba(5, 3, 2, 0.6) 100%); }
+
+/* Gold light that crosses the screen on a page change (js/ui/ambience.js). */
+.route-sweep { position: fixed; inset: 0; z-index: 60; overflow: hidden; pointer-events: none; }
+.route-sweep span {
+  position: absolute; top: -20%; bottom: -20%; left: 0; width: 38vw; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(245, 228, 160, 0.1) 30%, rgba(255, 248, 222, 0.26) 50%, rgba(245, 228, 160, 0.1) 70%, transparent);
+  mix-blend-mode: screen;
+}
+
+/* ---------- page changes in 3D (js/lib/router.js) ---------- */
+#app.is-swapping { position: relative; perspective: 2000px; overflow: clip; min-height: calc(100vh - var(--header-h)); }
+#app.is-swapping > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.page-entering { position: relative; }
+.page-leaving { position: absolute; left: 0; right: 0; pointer-events: none; }
+.page-pending { pointer-events: none; cursor: progress; }
+
+/* Sections further down rise into place in 3D (js/ui/ambience.js). */
+.reveal {
+  opacity: 0;
+  transform: perspective(1400px) rotateX(14deg) translateY(56px);
+  transform-origin: 50% 0%;
+  transition: opacity 900ms var(--ease-out), transform 1100ms var(--ease-out);
+}
+.reveal.is-revealed { opacity: 1; transform: none; }
 
 .container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
 .visually-hidden {
@@ -165,7 +220,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 /* ---------- header ---------- */
 .site-header {
   position: sticky; top: 0; z-index: 50;
-  background: rgba(0, 0, 0, 0.86);
+  background: rgba(11, 8, 7, 0.74);
   backdrop-filter: blur(10px) saturate(1.2);
 }
 .site-header::after {
@@ -265,6 +320,36 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 }
 @keyframes sheen { from { background-position: 120% 0; } to { background-position: -30% 0; } }
 @keyframes sheen-again { from { background-position: 120% 0; } to { background-position: -30% 0; } }
+
+/* A ring of gold rays and two tilted orbits turn behind the eagle. */
+.hero-halo {
+  position: absolute; left: 50%; top: 50%; width: min(112%, 660px); aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(245, 228, 160, 0.2) 0deg 1deg, transparent 1deg 6deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 35%, #000 52%, transparent 70%);
+  mask-image: radial-gradient(circle, transparent 30%, #000 35%, #000 52%, transparent 70%);
+  animation: halo-spin 90s linear infinite;
+}
+@keyframes halo-spin { to { rotate: 360deg; } }
+.hero-orbit {
+  position: absolute; left: 50%; top: 50%; width: min(96%, 560px); aspect-ratio: 1; translate: -50% -50%;
+  border-radius: 50%; border: 1px solid rgba(212, 175, 55, 0.3); pointer-events: none;
+  transform-style: preserve-3d;
+  animation: orbit-a 26s linear infinite;
+}
+.hero-orbit-b { width: min(78%, 460px); border-color: rgba(212, 175, 55, 0.18); animation-name: orbit-b; animation-duration: 38s; }
+@keyframes orbit-a { from { transform: rotateX(74deg) rotateZ(0deg); } to { transform: rotateX(74deg) rotateZ(360deg); } }
+@keyframes orbit-b { from { transform: rotateX(64deg) rotateY(18deg) rotateZ(0deg); } to { transform: rotateX(64deg) rotateY(18deg) rotateZ(-360deg); } }
+.hero-orbit i { position: absolute; inset: 0; transform: rotate(var(--a, 0deg)); }
+.hero-orbit i:nth-child(2) { --a: 130deg; }
+.hero-orbit i:nth-child(3) { --a: 245deg; }
+.hero-orbit-b i:nth-child(1) { --a: 60deg; }
+.hero-orbit-b i:nth-child(2) { --a: 220deg; }
+.hero-orbit i::before {
+  content: ''; position: absolute; top: -6px; left: calc(50% - 6px); width: 12px; height: 12px; border-radius: 50%;
+  background: radial-gradient(circle, #FFF8DE 0%, #D4AF37 40%, rgba(212, 175, 55, 0) 72%);
+  box-shadow: 0 0 16px 3px rgba(212, 175, 55, 0.55);
+}
 
 /* ---------- sections ---------- */
 .section { padding-block: clamp(56px, 8vw, 112px); }
@@ -1099,6 +1184,9 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .hero::before { inset: 0 0 45% 0; }
   .hero-mark { order: -1; min-height: 0; padding-top: 8px; }
   .eagle-3d { width: min(62%, 340px); }
+  .hero-halo { width: min(96%, 440px); }
+  .hero-orbit { width: min(82%, 380px); }
+  .hero-orbit-b { width: min(66%, 300px); }
   .table-games { grid-template-columns: 1fr; }
   .tg-card { display: grid; grid-template-columns: 120px minmax(0, 1fr); }
   .tg-card .cover { aspect-ratio: 3 / 4; }
