@@ -66,15 +66,20 @@ test('chess AI finds mate in one and only plays legal moves', () => {
 
 // ---------- nərd ----------
 
+/** A new game of `variant` after the opening throw `roll` ([white's die, black's die]). */
+const nardOpened = (variant, roll) => nard.rollDice(nard.newGame(variant), fixedRoll(roll));
+
 test('nərd: opening moves, blocked points and whole-turn validation', () => {
-  const s = nard.newGame(fixedRoll([3, 1]));
+  const s = nardOpened('qisa', [3, 1]);
   const moves = nard.legalMoves(s);
   assert.ok(moves.some((m) => m.from === 7 && m.to === 4 && m.die === 3));
   assert.ok(!moves.some((m) => m.from === 12 && m.to === 11), 'cannot land on 2+ opponent checkers');
-  assert.equal(nard.playTurn(s, [{ from: 7, to: 4, die: 3 }], fixedRoll([6, 5])), null, 'must use every playable die');
-  const next = nard.playTurn(s, [{ from: 7, to: 4, die: 3 }, { from: 5, to: 4, die: 1 }], fixedRoll([6, 5]));
+  assert.equal(nard.playTurn(s, [{ from: 7, to: 4, die: 3 }]), null, 'must use every playable die');
+  const next = nard.playTurn(s, [{ from: 7, to: 4, die: 3 }, { from: 5, to: 4, die: 1 }]);
   assert.equal(next.turn, 1);
   assert.equal(next.points[4], 2);
+  assert.ok(nard.awaitingRoll(next), 'the next player throws the dice first');
+  assert.deepEqual(next.rolled, []);
 });
 
 test('nərd: hits, bar entry, larger-die rule, bearing off, mars', () => {
@@ -94,36 +99,230 @@ test('nərd: hits, bar entry, larger-die rule, bearing off, mars', () => {
 
   const w = blank({ off: [14, 0], dice: [2], rolled: [2, 1] });
   w.points[1] = 1; w.points[20] = -15;
-  const done = nard.playTurn(w, [{ from: 1, to: 'off', die: 2 }], fixedRoll([1, 2]));
+  const done = nard.playTurn(w, [{ from: 1, to: 'off', die: 2 }]);
   assert.equal(done.winner, 0);
   assert.equal(done.result, 'mars');
 });
 
-test('nərd AI plays only legal turns and beats random play', () => {
-  let wins = 0;
-  for (let g = 0; g < 6; g++) {
-    let s = nard.newGame(nard.randomRoll);
-    for (let guard = 0; s.winner === null && guard < 600; guard++) {
-      let moves = [];
-      if (s.turn === 1) moves = nardAi.chooseTurn(s, nardAi.LEVELS.hard);
-      else {
-        let t = s;
-        for (;;) {
-          const l = nard.legalMoves(t);
-          if (!l.length) break;
-          const m = l[Math.floor(Math.random() * l.length)];
-          moves.push(m);
-          t = nard.applySingle(t, m);
-          if (t.off[s.turn] === 15) break;
+const nardBlank = (over) => nard.deserialize({ points: Array(24).fill(0), bar: [0, 0], off: [0, 0], turn: 0, dice: [], rolled: [], winner: null, result: null, log: [], ...over });
+const uzunBlank = (over) => nardBlank({ variant: 'uzun', turns: [5, 5], ...over });
+
+test('nərd: a new game waits for the opening throw; the higher die starts, a tie is thrown again', () => {
+  const s = nard.newGame('qisa');
+  assert.equal(s.opening, true);
+  assert.equal(s.turn, 0, 'white throws the opening dice');
+  assert.ok(nard.awaitingRoll(s));
+  assert.equal(nard.legalMoves(s).length, 0);
+  assert.equal(nard.playTurn(s, []), null, 'nothing is played before the throw');
+  // One throw: white's die, then black's. A tie is thrown again.
+  const tie = nard.rollDice(s, fixedRoll([4, 4]));
+  assert.equal(tie.opening, true);
+  assert.ok(nard.awaitingRoll(tie));
+  assert.deepEqual(tie.log.at(-1), { opening: [4, 4], tie: true });
+  const black = nard.rollDice(tie, fixedRoll([2, 5]));
+  assert.equal(black.turn, 1, 'black threw the higher die');
+  assert.equal(black.opening, false);
+  assert.deepEqual(black.dice, [2, 5], 'the starter plays both opening numbers');
+  assert.deepEqual(black.log.at(-1), { player: 1, opening: [2, 5] });
+  assert.equal(black.throws, 2);
+  assert.equal(black.throwBy, 0);
+  assert.equal(nard.rollDice(black, fixedRoll([1, 1])), null, 'one throw per turn');
+  const next = nard.playTurn(black, nard.sequences(black)[0].moves);
+  const doubled = nard.rollDice(next, fixedRoll([3, 3]));
+  assert.equal(doubled.turn, 0);
+  assert.deepEqual(doubled.dice, [3, 3, 3, 3], 'a double is played four times');
+  assert.equal(doubled.throwBy, 0);
+  const white = nardOpened('qisa', [6, 1]);
+  assert.equal(white.turn, 0);
+  assert.deepEqual(white.dice, [6, 1]);
+});
+
+test('uzun nərd: all checkers start on the head and both sides go the same way round', () => {
+  const s = nard.newGame();
+  assert.equal(s.variant, 'uzun', 'uzun nərd is the default');
+  assert.equal(s.points[23], 15, 'white: top right from its side');
+  assert.equal(s.points[11], -15, 'black: top right from its own side (bottom left from white)');
+  assert.equal(s.points.filter(Boolean).length, 2);
+  assert.equal(nard.pipCount(s, 0), 15 * 24);
+  assert.equal(nard.pipCount(s, 1), 15 * 24);
+
+  const w = nard.rollDice(s, fixedRoll([6, 5]));
+  assert.ok(nard.legalMoves(w).every((m) => m.from === 23));
+  const after = nard.applySingle(w, { from: 23, to: 17, die: 6 });
+  assert.deepEqual(nard.legalMoves(after), [{ from: 17, to: 12, die: 5 }], 'only one checker leaves the head');
+  assert.equal(nard.playTurn(w, [{ from: 23, to: 17, die: 6 }, { from: 23, to: 18, die: 5 }]), null);
+
+  // Black travels 11 → 0, then 23 → 12.
+  const b = nard.rollDice(s, fixedRoll([1, 3]));
+  assert.equal(b.turn, 1);
+  assert.deepEqual(nard.legalMoves(b).map((m) => m.to).sort((x, y) => x - y), [8, 10]);
+  const late = uzunBlank({ turn: 1, dice: [3], rolled: [3, 1] });
+  late.points[1] = -1; late.points[11] = -14; late.points[23] = 15;
+  assert.deepEqual(nard.legalMoves(late).filter((m) => m.from === 1), [{ from: 1, to: 22, die: 3 }], 'black goes round from 0 to 23');
+});
+
+test('uzun nərd: no hitting; two checkers leave the head only on a first 6-6, 4-4 or 3-3', () => {
+  const s = uzunBlank({ dice: [2, 1], rolled: [2, 1] });
+  s.points[12] = 1; s.points[10] = -1; s.points[0] = 14; s.points[22] = -14;
+  const moves = nard.legalMoves(s);
+  assert.ok(!moves.some((m) => m.to === 10), 'a point with any opponent checker is closed');
+  const played = nard.playTurn(s, [{ from: 12, to: 11, die: 1 }, { from: 11, to: 9, die: 2 }]);
+  assert.equal(played.points[10], -1, 'nothing is ever hit');
+  assert.deepEqual(played.bar, [0, 0]);
+
+  // Black's first turn after white played 6-5: 6-6 takes two checkers off the head.
+  const firstTurn = (turns) => {
+    const t = nard.deserialize({ ...nard.serialize(nard.newGame()), opening: false, turn: 1, turns });
+    t.points[23] = 14; t.points[12] = 1;
+    return nard.rollDice(t, fixedRoll([6, 6]));
+  };
+  const first = nard.sequences(firstTurn([1, 0]));
+  assert.equal(first.length, 1);
+  assert.deepEqual(first[0].moves, [{ from: 11, to: 5, die: 6 }, { from: 11, to: 5, die: 6 }]);
+  const later = nard.sequences(firstTurn([1, 1]));
+  assert.ok(later.every((o) => o.moves.filter((m) => m.from === 11).length === 1), 'later on, one checker per turn');
+});
+
+test('uzun nərd: six points in a row may not shut in every opponent checker', () => {
+  const wall = (blackAhead) => {
+    const s = uzunBlank({ dice: [3, 2], rolled: [3, 2] });
+    s.points[10] = 2; s.points[9] = 2; s.points[8] = 3; s.points[7] = 2; s.points[6] = 2; s.points[0] = 4;
+    s.points[11] = blackAhead ? -14 : -15;
+    if (blackAhead) s.points[3] = -1; // a black checker already past the wall
+    return nard.legalMoves(s);
+  };
+  assert.ok(!wall(false).some((m) => m.to === 5), 'closing 10..5 would trap all 15 black checkers');
+  assert.ok(wall(true).some((m) => m.to === 5), 'allowed once a black checker is in front of it');
+});
+
+test('uzun nərd: bearing off, mars and the registry points', () => {
+  const s = uzunBlank({ off: [14, 0], dice: [6, 2], rolled: [6, 2] });
+  s.points[1] = 1; s.points[16] = -15;
+  assert.deepEqual(nard.legalMoves(s), [{ from: 1, to: 'off', die: 6 }], 'the larger die when only one can be used');
+  const mars = nard.playTurn(s, [{ from: 1, to: 'off', die: 6 }]);
+  assert.equal(mars.winner, 0);
+  assert.equal(mars.result, 'mars');
+  assert.equal(GAMES.nerd.outcome(nard.serialize(mars)).points, 2);
+  const normal = uzunBlank({ off: [14, 1], dice: [6, 2], rolled: [6, 2] });
+  normal.points[1] = 1; normal.points[16] = -14;
+  assert.equal(GAMES.nerd.outcome(nard.serialize(nard.playTurn(normal, [{ from: 1, to: 'off', die: 6 }]))).points, 1);
+  const outside = uzunBlank({ dice: [6, 5], rolled: [6, 5] });
+  outside.points[2] = 14; outside.points[7] = 1; outside.points[16] = -15;
+  assert.ok(!nard.legalMoves(outside).some((m) => m.to === 'off'), 'bearing off waits until all 15 are home');
+});
+
+test('nərd: koks (3 points) when the loser still has a checker in the winner home or on the bar', () => {
+  const lastWhite = (setup) => {
+    const s = nardBlank({ off: [14, 0], dice: [2], rolled: [2, 1], ...setup.over });
+    s.points[1] = 1;
+    setup.place(s.points);
+    return nard.playTurn(s, [{ from: 1, to: 'off', die: 2 }]);
+  };
+  const inHome = lastWhite({ over: {}, place: (p) => { p[0] = -1; p[20] = -14; } });
+  assert.equal(inHome.result, 'koks');
+  assert.equal(GAMES.nerd.outcome(nard.serialize(inHome)).points, 3);
+  const onBar = lastWhite({ over: { bar: [0, 1] }, place: (p) => { p[20] = -14; } });
+  assert.equal(onBar.result, 'koks');
+  const mars = lastWhite({ over: {}, place: (p) => { p[20] = -15; } });
+  assert.equal(mars.result, 'mars');
+  assert.equal(GAMES.nerd.outcome(nard.serialize(mars)).points, 2);
+  const normal = lastWhite({ over: { off: [14, 1] }, place: (p) => { p[0] = -1; p[20] = -13; } });
+  assert.equal(normal.result, 'normal');
+});
+
+test('nərd: a turn with no possible move is passed; the history keeps rolls and hits', () => {
+  // White on the bar against a closed black home board.
+  const s = nardBlank({ bar: [1, 0], dice: [3, 4], rolled: [3, 4] });
+  for (let i = 18; i < 24; i++) s.points[i] = -2;
+  s.points[2] = -3; s.points[10] = 14;
+  assert.equal(nard.legalMoves(s).length, 0);
+  const passed = nard.playTurn(s, []);
+  assert.ok(passed, 'an empty turn is accepted when nothing can be played');
+  assert.equal(passed.turn, 1);
+  assert.deepEqual(passed.log.at(-1), { player: 0, rolled: [3, 4], passed: true });
+  assert.ok(nard.awaitingRoll(passed), 'black throws next');
+
+  const h = nardBlank({ dice: [2, 5], rolled: [2, 5] });
+  h.points[10] = 1; h.points[8] = -1; h.points[0] = -14; h.points[20] = 14;
+  const hit = nard.playTurn(h, [{ from: 10, to: 8, die: 2 }, { from: 20, to: 15, die: 5 }]);
+  assert.deepEqual(hit.log.at(-1), { player: 0, rolled: [2, 5], moves: 2, hits: 1 });
+
+  const next = GAMES.nerd.apply(nard.serialize(h), 0, { type: 'turn', moves: [{ from: 10, to: 8, die: 2 }, { from: 20, to: 15, die: 5 }] }, seeded(3));
+  assert.deepEqual(next.last.rolled, [2, 5]);
+  assert.equal(next.last.hits, 1);
+});
+
+test('nərd AI: sees blots while the checkers are in contact', () => {
+  const s = nardOpened('qisa', [3, 1]);
+  assert.equal(nardAi.contact(s, 0), true, 'the opening position is not a race');
+  assert.equal(nardAi.contact(s, 1), true);
+  const race = nardBlank({});
+  race.points[3] = 15; race.points[20] = -15;
+  assert.equal(nardAi.contact(race, 0), false, 'checkers that have passed each other race');
+  const safe = nard.applySingle(nard.applySingle(s, { from: 7, to: 4, die: 3 }), { from: 5, to: 4, die: 1 });
+  const blots = nard.applySingle(nard.applySingle(s, { from: 23, to: 20, die: 3 }), { from: 23, to: 22, die: 1 });
+  assert.ok(nardAi.evaluate(safe, 0) > nardAi.evaluate(blots, 0), 'making the 5-point beats two blots');
+});
+
+test('nərd AI: in a race brings the last checkers home instead of piling them deep', () => {
+  const s = nardBlank({ off: [2, 0], dice: [3, 1], rolled: [3, 1] });
+  s.points[0] = 2; s.points[1] = 2; s.points[2] = 2; s.points[8] = 3; s.points[10] = 4; s.points[21] = -15;
+  assert.equal(nardAi.contact(s, 0), false);
+  const moves = nardAi.chooseTurn(s, { randomness: 0 });
+  assert.ok(moves.every((m) => m.from > 5), `moved outside checkers, got ${JSON.stringify(moves)}`);
+});
+
+test('nərd AI: keeps blots out of its home while the opponent is on the bar', () => {
+  const s = nardBlank({ bar: [0, 1], dice: [4, 2], rolled: [4, 2] });
+  s.points[7] = 1; s.points[12] = 14; s.points[22] = -14;
+  const moves = nardAi.chooseTurn(s, { randomness: 0 });
+  const after = moves.reduce((t, m) => nard.applySingle(t, m), s);
+  for (let i = 0; i < 6; i++) assert.ok(after.points[i] !== 1, `no blot on point ${i + 1}`);
+});
+
+test('uzun nərd AI: takes a checker off the head and builds walls', () => {
+  const s = uzunBlank({ dice: [4], rolled: [4, 4] });
+  s.points[23] = 12; s.points[20] = 3; s.points[11] = -15;
+  assert.deepEqual(nardAi.chooseTurn(s, { randomness: 0 }), [{ from: 23, to: 19, die: 4 }]);
+  const wall = uzunBlank({});
+  wall.points[23] = 13; wall.points[17] = 1; wall.points[16] = 1; wall.points[11] = -15;
+  const loose = uzunBlank({});
+  loose.points[23] = 13; loose.points[17] = 1; loose.points[14] = 1; loose.points[11] = -15;
+  assert.ok(nardAi.blocking(wall, 0) > nardAi.blocking(loose, 0), 'two points in a row block more');
+});
+
+test('nərd AI plays only legal turns and beats random play (both variants)', () => {
+  for (const [variant, games, need] of [['qisa', 6, 4], ['uzun', 4, 3]]) {
+    let wins = 0;
+    for (let g = 0; g < games; g++) {
+      let s = nard.newGame(variant);
+      for (let guard = 0; s.winner === null && guard < 1500; guard++) {
+        if (nard.awaitingRoll(s)) {
+          s = nard.rollDice(s, nard.randomRoll);
+          continue;
         }
+        let moves = [];
+        if (s.turn === 1) moves = nardAi.chooseTurn(s, nardAi.LEVELS.hard);
+        else {
+          let t = s;
+          for (;;) {
+            const l = nard.legalMoves(t);
+            if (!l.length) break;
+            const m = l[Math.floor(Math.random() * l.length)];
+            moves.push(m);
+            t = nard.applySingle(t, m);
+            if (t.off[s.turn] === 15) break;
+          }
+        }
+        const n = nard.playTurn(s, moves);
+        assert.ok(n, `${variant}: turn must be legal`);
+        s = n;
       }
-      const n = nard.playTurn(s, moves, nard.randomRoll);
-      assert.ok(n, 'turn must be legal');
-      s = n;
+      assert.notEqual(s.winner, null, `${variant}: the game ends`);
+      if (s.winner === 1) wins++;
     }
-    if (s.winner === 1) wins++;
+    assert.ok(wins >= need, `${variant}: AI won ${wins}/${games}`);
   }
-  assert.ok(wins >= 4, `AI won ${wins}/6`);
 });
 
 // ---------- domino ----------
@@ -251,9 +450,18 @@ test('registry: every game creates, validates turns and reports outcomes', () =>
 
   const n = GAMES.nerd;
   const ns = n.create(rng);
-  assert.equal(n.turn(ns), ns.turn);
-  assert.equal(n.apply(ns, 1 - ns.turn, { type: 'turn', moves: [] }, rng), null);
-  assert.equal(ns.dice.length >= 2, true, 'server rolled the dice');
+  assert.equal(ns.variant, 'uzun', 'uzun nərd unless asked otherwise');
+  assert.equal(n.create(rng, { variant: 'qisa' }).variant, 'qisa');
+  assert.equal(n.create(rng, { variant: 'nope' }).variant, 'uzun');
+  assert.deepEqual(n.options(n.create(rng, { variant: 'qisa' })), { variant: 'qisa' }, 'a rematch keeps the variant');
+  assert.equal(n.turn(ns), 0, 'white throws the opening dice');
+  assert.equal(n.apply(ns, 1, { type: 'roll' }, rng), null, 'not your throw');
+  assert.equal(n.apply(ns, 0, { type: 'turn', moves: [] }, rng), null, 'nothing to play before the throw');
+  let thrown = ns;
+  while (thrown.dice.length === 0) thrown = n.apply(thrown, thrown.turn, { type: 'roll' }, rng);
+  assert.equal(thrown.dice.length, 2, 'the server threw the dice when asked');
+  assert.equal(n.apply(thrown, thrown.turn, { type: 'roll' }, rng), null, 'one throw per turn');
+  assert.equal(n.apply(thrown, 1 - thrown.turn, { type: 'turn', moves: [] }, rng), null);
 
   const d = GAMES.domino;
   const ds = d.create(rng);
@@ -265,7 +473,8 @@ test('registry: every game creates, validates turns and reports outcomes', () =>
 test('registry: a nərd turn is recorded for the other player, with only validated fields', () => {
   const rng = seeded(5);
   const n = GAMES.nerd;
-  const start = n.create(rng);
+  let start = n.create(rng);
+  while (start.dice.length === 0) start = n.apply(start, start.turn, { type: 'roll' }, rng);
   const mover = start.turn;
   const moves = nardAi.chooseTurn(nard.deserialize(start), { randomness: 0 });
   const sent = moves.map((m) => ({ ...m, note: '<script>', extra: { x: 1 } }));

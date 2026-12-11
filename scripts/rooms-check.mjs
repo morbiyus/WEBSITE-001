@@ -102,9 +102,16 @@ check('rematch restarts the room', r.data?.room?.status === 'playing' && r.data.
 // ---------- nərd ----------
 r = await A.rooms({ action: 'create', game: 'nerd' });
 const nroom = r.data.room;
+check('nərd: uzun nərd is the default, waiting for the opening throw', nroom.state.variant === 'uzun' && nroom.state.opening === true && nroom.state.dice.length === 0, nroom.state);
 r = await B.rooms({ action: 'join', code: nroom.code });
 let nr = r.data.room;
-check('nərd: server rolled the dice', Array.isArray(nr.state.dice) && nr.state.dice.length >= 2, nr.state.dice);
+r = await B.rooms({ action: 'move', id: nr.id, version: nr.version, move: { type: 'roll' } });
+check('nərd: only the host throws the opening dice', r.status === 409 && r.data.code === 'NOT_YOUR_TURN', r.data?.code);
+for (let guard = 0; guard < 20 && nr.state.dice.length === 0; guard++) { // a tie is thrown again
+  r = await (nr.turn === 0 ? A : B).rooms({ action: 'move', id: nr.id, version: nr.version, move: { type: 'roll' } });
+  nr = r.data.room;
+}
+check('nərd: the server throws the dice when the player throws', Array.isArray(nr.state.dice) && nr.state.dice.length >= 2, nr.state.dice);
 const mover = nr.turn === 0 ? A : B;
 const other = nr.turn === 0 ? B : A;
 const s = nard.deserialize(nr.state);
@@ -114,7 +121,7 @@ check('nərd: opponent cannot play your dice', r.status === 409 && r.data.code =
 r = await mover.rooms({ action: 'move', id: nr.id, version: nr.version, move: { type: 'turn', moves: turnMoves.slice(0, 1) } });
 check('nərd: partial turn rejected', turnMoves.length < 2 || (r.status === 400 && r.data.code === 'INVALID_MOVE'), r.data?.code);
 r = await mover.rooms({ action: 'move', id: nr.id, version: nr.version, move: { type: 'turn', moves: turnMoves } });
-check('nərd: full legal turn accepted, next player gets dice', r.status === 200 && r.data.room.turn !== nr.turn && r.data.room.state.dice.length >= 2, r.data?.code || r.data?.room?.state?.dice);
+check('nərd: full legal turn accepted, the next player throws', r.status === 200 && r.data.room.turn !== nr.turn && r.data.room.state.dice.length === 0, r.data?.code || r.data?.room?.state?.dice);
 
 // ---------- domino ----------
 r = await A.rooms({ action: 'create', game: 'domino', variant: 'telefon' });

@@ -8,7 +8,7 @@ import { notFoundView } from './notfound.js';
 const table = (gameId, boardModule, factory, extra = {}) => async (root, ctx) => {
   const [{ mountTable }, boards] = await Promise.all([import('../games/table/table.js'), boardModule()]);
   const variants = extra.variants || null;
-  return mountTable(root, { gameId, makeBoard: boards[factory], query: ctx.query, variants, rules: variants ? boards.rulesFor : null });
+  return mountTable(root, { gameId, makeBoard: boards[factory], query: ctx.query, variants, rules: boards.rulesFor || null });
 };
 
 const GAMES = {
@@ -31,8 +31,8 @@ const GAMES = {
   },
   nerd: {
     title: 'Nərd', board: true,
-    mount: table('nerd', () => import('../games/table/nard-board.js'), 'createNardBoard'),
-    help: 'Daşı seç, sonra işıqlanan nöqtəni. Bütün zərləri işlət və gedişi təsdiqlə. Bütün daşlarını evdən birinci çıxaran qazanır.',
+    mount: table('nerd', () => import('../games/table/nard-board.js'), 'createNardBoard', { variants: [['uzun', 'Uzun nərd'], ['qisa', 'Qısa nərd']] }),
+    help: 'İki növ: uzun və qısa nərd. Qabı basıb saxla, silkələ və burax: zər masaya atılır (və ya “Avtomatik at”). Sonra daşı seç, işıqlanan nöqtəni seç və gedişi təsdiqlə. Bütün daşlarını birinci çıxaran qazanır.',
   },
   domino: {
     title: 'Domino', board: true,

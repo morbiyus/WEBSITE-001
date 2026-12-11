@@ -53,6 +53,7 @@ function resultText(gameId, result, you) {
     resign: won ? 'Rəqib təslim oldu.' : 'Təslim oldun.',
     timeout: won ? 'Rəqib vaxtında gediş etmədi.' : 'Vaxtında gediş etmədin.',
     mars: won ? 'Mars! Rəqib bir daş da çıxara bilmədi, qələbə iki xal sayılır.' : 'Mars: bir daş da çıxara bilmədin.',
+    koks: won ? 'Koks! Rəqib bir daş da çıxarmadı, daşı hələ barda və ya sənin evində qaldı: qələbə üç xal sayılır.' : 'Koks: bir daş da çıxara bilmədin, daşın rəqibin evində və ya barda qaldı.',
     normal: won ? 'Bütün daşlarını birinci çıxardın.' : 'Rəqib daşlarını birinci çıxardı.',
     score: won ? '101 xala birinci sən çatdın.' : 'Rəqib 101 xala birinci çatdı.',
     101: won ? 'Rəqibin cərimə xalı 101-ə çatdı.' : 'Cərimə xalın 101-ə çatdı.',
@@ -135,6 +136,9 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         rulesBox.replaceChildren(h('summary', null, `Qaydalar: ${variantName(variant)}`), rules ? rules(variant) : null);
       });
       variantPick = h('section', { class: 'variant-pick', 'aria-label': 'Oyun növü' }, picker, rulesBox);
+    } else if (rules) {
+      variantPick = h('section', { class: 'variant-pick', 'aria-label': 'Qaydalar' },
+        h('details', { class: 'rules' }, h('summary', null, `${game.title}: oyunun qaydaları`), rules()));
     }
 
     stage.replaceChildren(h('div', { class: 'mode-grid' },
@@ -296,7 +300,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   function again() {
     overlay.hidden = true;
     if (mode === 'online') onlineAction('rematch');
-    else startLocal({ level: local.level, humanSeat: local.humanSeat });
+    else startLocal({ level: local.level, humanSeat: local.humanSeat, variant: game.options ? game.options(local.state).variant : undefined });
   }
 
   function doResign() {
@@ -356,6 +360,10 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     }
     const move = await think(gameId, local.state, local.level, room.turn);
     if (disposed || mode !== 'local' || local.token !== token) return;
+    if (move && board.beforeOpponentMove) {
+      await board.beforeOpponentMove(move); // e.g. the computer shakes its dice cup
+      if (disposed || mode !== 'local' || local.token !== token) return;
+    }
     const next = move && game.apply(local.state, room.turn, move, Math.random);
     if (!next) {
       // Should never happen; the computer gives up rather than freeze the game.

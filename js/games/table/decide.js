@@ -14,7 +14,9 @@ export function decide(game, state, level, seat) {
     return uci ? { type: 'move', uci } : null;
   }
   if (game === 'nerd') {
-    return { type: 'turn', moves: chooseTurn(nard.deserialize(state), NARD[level] || NARD.medium) };
+    const s = nard.deserialize(state);
+    if (nard.awaitingRoll(s)) return { type: 'roll' };
+    return { type: 'turn', moves: chooseTurn(s, NARD[level] || NARD.medium) };
   }
   if (game === 'domino') {
     return dominoMove(domino.deserialize(state), seat, DOMINO[level] || DOMINO.medium);

@@ -44,7 +44,7 @@ function hero(cleanups) {
 
 const TABLE_GAMES = [
   ['sahmat', 'Şahmat', 'Klassik qaydalar, üç çətinlik səviyyəsi.'],
-  ['nerd', 'Nərd', 'Qısa nərd: zər at, daşları evə gətir.'],
+  ['nerd', 'Nərd', 'Uzun və qısa nərd: zəri qabla at, daşları evə gətir.'],
   ['domino', 'Domino', 'Altılıq domino, 101 xala qədər.'],
 ];
 

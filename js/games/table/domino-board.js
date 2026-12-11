@@ -86,50 +86,157 @@ export function createDominoBoard({ onMove }) {
   }
 
   // ---------- tiles on the table ----------
-  function link(svg, tile, { vertical = false, house = false } = {}) {
-    return h('div', {
-      class: ['dom-link', vertical && 'is-vertical', house && 'is-house', prevKnown && !shownTiles.has(tile) && 'is-new'],
-      role: 'listitem', 'aria-label': house ? `Ev: ${tile}` : tile,
-    }, svg);
+  // Laid out like a real table: the line grows both ways from the tile it
+  // started with, and a row that reaches the edge turns the corner and comes
+  // back one row further out (the left end upwards, the right end downwards),
+  // so both open ends always stay in sight. In Telefon the house's left and
+  // right arms turn the same way, clear of the up and down arms.
+  const GAP = 3;
+  let anchor = null;   // the tile the line grew from
+  let laid = '';       // width and tile size of the last layout
+
+  const tileLong = () => parseFloat(getComputedStyle(el).getPropertyValue('--dom-long')) || 68;
+  function tableWidth() {
+    const cs = getComputedStyle(tableWrap);
+    return tableWrap.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  }
+
+  /**
+   * Boxes for `pieces` set in a row from `at` ({ x: the outer edge so far,
+   * y: the row's centre line, dir: ±1 along the row, vdir: ±1 towards the next
+   * row, half: half the height of the last piece }). A piece that would cross
+   * `bounds` goes across the corner instead, and the next row runs back.
+   */
+  function snake(pieces, at, bounds, L) {
+    const S = L / 2;
+    const out = [];
+    let { x, y, dir, half } = at;
+    let inRow = 0;
+    for (const p of pieces) {
+      const w = p.double ? S : L;
+      const fits = dir > 0 ? x + GAP + w <= bounds[1] : x - GAP - w >= bounds[0];
+      if (fits || inRow === 0) {
+        const hgt = p.double ? L : S;
+        const left = dir > 0 ? x + GAP : x - GAP - w;
+        out.push({ p, x: left, y: y - hgt / 2, w, h: hgt, flip: dir < 0 });
+        x = dir > 0 ? left + w : left;
+        half = hgt / 2;
+        inRow++;
+      } else {
+        const top = at.vdir > 0 ? y + half + GAP : y - half - GAP - L;
+        const left = dir > 0 ? x - S : x;
+        out.push({ p, x: left, y: top, w: S, h: L, flip: at.vdir < 0 });
+        y = at.vdir > 0 ? top + L - S / 2 : top + S / 2;
+        x = dir > 0 ? left : left + S;
+        dir = -dir;
+        half = S / 2;
+        inRow = 0;
+      }
+    }
+    return out;
+  }
+
+  /** Boxes for a straight Telefon arm going up (vdir -1) or down (+1) from edge y0. */
+  function column(pieces, y0, vdir, L) {
+    const S = L / 2;
+    const out = [];
+    let y = y0;
+    for (const p of pieces) {
+      const w = p.double ? L : S;
+      const hgt = p.double ? S : L;
+      const top = vdir > 0 ? y + GAP : y - GAP - hgt;
+      out.push({ p, x: -w / 2, y: top, w, h: hgt, flip: vdir < 0 });
+      y = vdir > 0 ? top + hgt : top;
+    }
+    return out;
+  }
+
+  /** All boxes on the table, in reading order, around the first tile (or the house) at 0,0. */
+  function tableBoxes(width, L) {
+    const S = L / 2;
+    const options = picked ? fits(picked) : [];
+    const withEnd = (list, where) => (options.includes(where) ? [...list, { end: where }] : list);
+    if (view.house) {
+      const { house, arms } = view;
+      const arm = (where) => withEnd(arms[where].map((t) => ({ tile: t.tile, near: t.a, far: t.b, double: t.a === t.b })), where);
+      const side = L / 2 + GAP;
+      return [
+        { p: { tile: house.tile, near: house.h, far: house.h, double: true, house: true }, x: -S / 2, y: -L / 2, w: S, h: L, flip: false },
+        ...snake(arm('left'), { x: -S / 2, y: 0, dir: -1, vdir: -1, half: L / 2 }, [-width / 2, -side], L),
+        ...snake(arm('right'), { x: S / 2, y: 0, dir: 1, vdir: 1, half: L / 2 }, [side, width / 2], L),
+        ...column(arm('up'), -L / 2, -1, L),
+        ...column(arm('down'), L / 2, 1, L),
+      ];
+    }
+    const chain = view.chain;
+    let at = chain.findIndex((x) => x.tile === anchor);
+    if (at === -1) {
+      // Not seen from the start (a reload): grow from the middle from now on.
+      at = Math.floor((chain.length - 1) / 2);
+      anchor = chain[at].tile;
+    }
+    const fwd = (x) => ({ tile: x.tile, near: x.l, far: x.r, double: x.l === x.r });
+    const back = (x) => ({ tile: x.tile, near: x.r, far: x.l, double: x.l === x.r });
+    const first = fwd(chain[at]);
+    const w = first.double ? S : L;
+    const hgt = first.double ? L : S;
+    const bounds = [-width / 2, width / 2];
+    return [
+      ...snake(withEnd(chain.slice(0, at).reverse().map(back), 'left'), { x: -w / 2, y: 0, dir: -1, vdir: -1, half: hgt / 2 }, bounds, L).reverse(),
+      { p: first, x: -w / 2, y: -hgt / 2, w, h: hgt, flip: false },
+      ...snake(withEnd(chain.slice(at + 1).map(fwd), 'right'), { x: w / 2, y: 0, dir: 1, vdir: 1, half: hgt / 2 }, bounds, L),
+    ];
   }
 
   function endButton(where) {
-    return h('button', { type: 'button', class: ['dom-end', `dom-end-${where}`], onClick: () => play(picked, where) }, SIDE_LABEL[where]);
+    return h('button', {
+      type: 'button', class: ['dom-end', `dom-end-${where}`], title: SIDE_LABEL[where], 'aria-label': SIDE_LABEL[where],
+      onClick: () => play(picked, where),
+    }, '+');
   }
 
-  function linearTable() {
-    const options = picked ? fits(picked) : [];
-    const links = view.chain.map((item) => link(dominoSvg(item.l, item.r, { vertical: item.l === item.r }), item.tile, { vertical: item.l === item.r }));
-    if (options.includes('left')) links.unshift(endButton('left'));
-    if (options.includes('right')) links.push(endButton('right'));
-    return h('div', { class: 'dom-chain' }, links);
-  }
-
-  function crossTable() {
-    const options = picked ? fits(picked) : [];
-    const { house, arms } = view;
-    const arm = (where) => {
-      const tiles = arms[where].map((t) => {
-        const double = t.a === t.b;
-        const horizontalArm = where === 'left' || where === 'right';
-        // Draw each tile with its outer number away from the house.
-        const [first, second] = where === 'left' || where === 'up' ? [t.b, t.a] : [t.a, t.b];
-        const vertical = horizontalArm ? double : !double;
-        return link(dominoSvg(first, second, { vertical }), t.tile, { vertical });
-      });
-      const nodes = where === 'left' || where === 'up' ? tiles.reverse() : tiles;
-      if (options.includes(where)) {
-        if (where === 'left' || where === 'up') nodes.unshift(endButton(where));
-        else nodes.push(endButton(where));
+  function layoutTable(animate) {
+    const L = tileLong();
+    const measured = tableWidth();
+    const width = measured > 0 ? Math.max(measured, 3 * L) : 640;
+    laid = measured > 0 ? `${Math.round(measured)}:${L}` : '';
+    const boxes = tableBoxes(width, L);
+    const minX = Math.min(...boxes.map((b) => b.x));
+    const minY = Math.min(...boxes.map((b) => b.y));
+    const layer = h('div', { class: 'dom-layout' }, boxes.map((b) => {
+      let node;
+      if (b.p.end) node = endButton(b.p.end);
+      else {
+        // Each tile shows the number it shares with its neighbour on that side.
+        const [a, c] = b.flip ? [b.p.far, b.p.near] : [b.p.near, b.p.far];
+        node = h('div', {
+          class: ['dom-link', b.p.house && 'is-house', animate && prevKnown && !shownTiles.has(b.p.tile) && 'is-new'],
+          role: 'listitem', 'aria-label': b.p.house ? `Ev: ${b.p.tile}` : b.p.tile,
+        }, dominoSvg(a, c, { vertical: b.h > b.w }));
       }
-      return h('div', { class: ['dom-arm', `dom-arm-${where}`] }, nodes);
-    };
-    return h('div', { class: 'dom-cross' },
-      arm('up'),
-      arm('left'),
-      h('div', { class: 'dom-house' }, link(dominoSvg(house.h, house.h, { vertical: true }), house.tile, { vertical: true, house: true })),
-      arm('right'),
-      arm('down'));
+      Object.assign(node.style, { left: `${b.x - minX}px`, top: `${b.y - minY}px`, width: `${b.w}px`, height: `${b.h}px` });
+      return node;
+    }));
+    layer.style.width = `${Math.max(...boxes.map((b) => b.x + b.w)) - minX}px`;
+    layer.style.height = `${Math.max(...boxes.map((b) => b.y + b.h)) - minY}px`;
+    return layer;
+  }
+
+  function paintTable(animate) {
+    const empty = !view.chain.length && !view.house;
+    if (empty) anchor = null;
+    table.replaceChildren(empty
+      ? h('p', { class: 'dom-empty' }, view.lead && myTurn() ? `Oyunu ${view.lead} ilə sən açırsan.` : myTurn() ? 'İlk daşı sən qoyursan.' : 'Masa boşdur.')
+      : layoutTable(animate));
+  }
+
+  // A new width (a turned phone, a resized window) lays the table out again.
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(() => {
+      if (!view || (!view.chain.length && !view.house)) return;
+      if (laid === `${Math.round(tableWidth())}:${tileLong()}`) return;
+      paintTable(false);
+    }).observe(tableWrap);
   }
 
   function tableTiles() {
@@ -141,15 +248,14 @@ export function createDominoBoard({ onMove }) {
     return all;
   }
 
+  /** The table wraps to fit; only on a very narrow screen can it overflow. Then keep the newest tile in view. */
   function centerTable() {
-    const houseEl = table.querySelector('.dom-house');
-    if (houseEl) {
-      tableWrap.scrollLeft = houseEl.offsetLeft - tableWrap.clientWidth / 2 + houseEl.offsetWidth / 2;
-      tableWrap.scrollTop = houseEl.offsetTop - tableWrap.clientHeight / 2 + houseEl.offsetHeight / 2;
-      return;
-    }
-    const fresh = table.querySelector('.is-new');
-    if (fresh) fresh.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const focus = table.querySelector('.is-new') || table.querySelector('.is-house');
+    if (!focus || (tableWrap.scrollWidth <= tableWrap.clientWidth && tableWrap.scrollHeight <= tableWrap.clientHeight)) return;
+    const frame = tableWrap.getBoundingClientRect();
+    const box = focus.getBoundingClientRect();
+    tableWrap.scrollLeft += box.left + box.width / 2 - (frame.left + frame.width / 2);
+    tableWrap.scrollTop += box.top + box.height / 2 - (frame.top + frame.height / 2);
   }
 
   // ---------- painting ----------
@@ -158,10 +264,7 @@ export function createDominoBoard({ onMove }) {
       ...Array.from({ length: view.opponentCount }, () => h('span', { class: 'dom-back' }, dominoSvg(0, 0, { vertical: true, back: true }))),
       h('span', { class: 'dom-count' }, `Rəqib: ${view.opponentCount} daş`));
 
-    const empty = !view.chain.length && !view.house;
-    table.replaceChildren(empty
-      ? h('p', { class: 'dom-empty' }, view.lead && myTurn() ? `Oyunu ${view.lead} ilə sən açırsan.` : myTurn() ? 'İlk daşı sən qoyursan.' : 'Masa boşdur.')
-      : view.house ? crossTable() : linearTable());
+    paintTable(true);
 
     // The bazar: face down; when you must draw, you choose the tile.
     const drawNow = mustDraw();
@@ -197,7 +300,7 @@ export function createDominoBoard({ onMove }) {
 
     paintRound();
     hint.textContent = !mine ? ''
-      : picked ? 'Daşı hansı uca qoyacağını seç.'
+      : picked ? 'Daşı hansı uca qoyacağını seç: yaşıl “+” yerlərindən birinə toxun.'
         : view.lead ? `Oyunu ${view.lead} ilə aç.`
           : canPlay() ? 'Uyğun daşlardan birini seç.'
             : view.boneyardCount ? 'Uyğun daş yoxdur: bazardan istədiyin daşı seç.'
@@ -312,6 +415,7 @@ export function createDominoBoard({ onMove }) {
       shownTiles = sameRound ? new Set(tableTiles()) : new Set();
       shownHand = sameRound ? new Set(view.hand) : new Set();
       prevKnown = Boolean(sameRound);
+      if (!sameRound) anchor = null;
       view = v;
       ctx = c;
       picked = null;

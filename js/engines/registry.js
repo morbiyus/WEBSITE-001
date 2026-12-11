@@ -3,6 +3,7 @@
 //
 //   create(rng, options)       → full state (may contain hidden information);
 //                                options: { variant } for domino ('101' | 'telefon')
+//                                and nərd ('uzun' | 'qisa')
 //   options(state)             → (optional) the options a rematch keeps
 //   view(state, p)             → what player p (0 = host, 1 = guest) may see
 //   turn(state)                → index of the player to move, or null when over
@@ -47,8 +48,12 @@ const chessGame = {
 
 const nardGame = {
   title: 'Nərd',
-  create(rng) {
-    return nard.serialize(nard.newGame(dieFrom(rng)));
+  create(rng, { variant } = {}) {
+    return nard.serialize(nard.newGame(nard.VARIANTS.includes(variant) ? variant : 'uzun'));
+  },
+  /** Settings a rematch keeps. */
+  options(state) {
+    return { variant: nard.deserialize(state).variant };
   },
   view(state) {
     return { ...nard.serialize(nard.deserialize(state)), last: state.last || null };
@@ -57,17 +62,24 @@ const nardGame = {
     return state.winner === null ? state.turn : null;
   },
   apply(state, p, move, rng) {
-    if (!move || move.type !== 'turn' || state.winner !== null || state.turn !== p) return null;
-    const next = nard.playTurn(nard.deserialize(state), move.moves, dieFrom(rng));
+    if (!move || state.winner !== null || state.turn !== p) return null;
+    if (move.type === 'roll') {
+      // The dice are thrown when the player throws them (on the server online).
+      const rolled = nard.rollDice(nard.deserialize(state), dieFrom(rng));
+      return rolled ? { ...nard.serialize(rolled), last: state.last || null } : null;
+    }
+    if (move.type !== 'turn') return null;
+    const next = nard.playTurn(nard.deserialize(state), move.moves);
     if (!next) return null;
     // Remember the turn just played (already checked against the legal moves)
     // so the other player can see what changed.
-    const last = { player: p, moves: move.moves.map((m) => ({ from: m.from, to: m.to, die: m.die })) };
+    const hits = Math.max(0, next.bar[1 - p] - state.bar[1 - p]);
+    const last = { player: p, rolled: state.rolled.slice(), hits, moves: move.moves.map((m) => ({ from: m.from, to: m.to, die: m.die })) };
     return { ...nard.serialize(next), last };
   },
   outcome(state) {
     if (state.winner === null) return null;
-    return { winner: state.winner, reason: state.result, points: state.result === 'mars' ? 2 : 1 };
+    return { winner: state.winner, reason: state.result, points: { koks: 3, mars: 2 }[state.result] || 1 };
   },
 };
 

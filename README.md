@@ -14,7 +14,7 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 | Məhsul | `#/mehsul/<slug>` | Təfərrüatlar və sifariş forması |
 | Sifariş | `#/sifaris/<id>` | Status xətti, məbləğ, qeydlər, gözləmədə olan sifarişi ləğv etmək |
 | Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
-| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir |
+| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Nərd iki növdə: **uzun** və **qısa**; zəri oyunçu qabı silkələyib özü atır (və ya “Avtomatik at”). Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir, masadakı daşlar ekrana sığmayanda döngə edib qıvrılır |
 | Pulsuz oyunlar | `#/oyunlar`, `#/oyna/<slug>` | Snake, Klikləyici, Yaddaş (rekordlar brauzerdə saxlanılır) |
 | Human Anatomy AZE | `#/oyna/human-anatomy-aze` | İnsan bədəninin 2D fizika laboratoriyası: 10 alət (tut və at, zərbə, tapança, partlayış, top, kürə, qutu, platforma, sil, müalicə), 3 səhnə, 3 cazibə, yavaş hərəkət. Zədələr orqanlara, sümüklərə və həyati göstəricilərə təsir edir; “Anatomiya” görünüşü skeleti və orqanları göstərir. Qan: güclü zərbədə, güllədə və partlayışda sıçrayır, yara ürək döyündükcə qanayır və qanaxma zamanla zəifləyir, damcılar döşəməyə, pillələrə, masaya və platformalara düşüb iz qoyur; “Qan” düyməsi (Q) onu söndürür, seçim brauzerdə yadda qalır. Qan yalnız görüntüdür, həyati göstəricilərə təsir etmir. Telefonda alətlər fiqurun altındadır |
 | Admin | `#/admin` | Sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
@@ -100,6 +100,7 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
   - `005_game_rooms.sql` — onlayn otaqlar və şahmat, nərd, domino məhsulları.
   - `006_domino_variants_text.sql` — Domino-nun iki növü üçün kataloq mətni.
   - `007_human_anatomy_game.sql` — Human Anatomy AZE məhsulu (yalnız kataloq, sxem dəyişmir).
+  - `010_nerd_variants_text.sql` — Nərd-in iki növü (uzun və qısa) üçün kataloq mətni.
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 
