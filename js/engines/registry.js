@@ -48,6 +48,8 @@ const chessGame = {
 
 const nardGame = {
   title: 'Nərd',
+  /** A side that does nothing on its turn for this long has the game called off (no winner). */
+  idleLimitMs: 2 * 60 * 1000,
   create(rng, { variant } = {}) {
     return nard.serialize(nard.newGame(nard.VARIANTS.includes(variant) ? variant : 'uzun'));
   },

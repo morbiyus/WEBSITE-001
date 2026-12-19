@@ -9,7 +9,7 @@ import { h, s } from '../lib/dom.js';
 import { get, post } from '../lib/api.js';
 import { formatPrice } from '../lib/format.js';
 import { toast } from '../ui/toast.js';
-import { tilt } from '../ui/tilt.js';
+import { battleStage, gearViewer, packArt } from '../ui/battle.js';
 import { emptyState, errorState, loading } from '../ui/components.js';
 import {
   getCart, onCartChange, qtyOf, setQty, addOne, removeLine, clearCart, cartTotals, MAX_PER_PACKAGE,
@@ -70,22 +70,6 @@ export function ucCoin(props = {}) {
     s('path', { d: UC_SPARK, class: 'uc-coin-spark' }));
 }
 
-/** The hero coin has real thickness: two faces and a stack of edge discs. */
-function heroCoin(cleanups) {
-  const edge = Array.from({ length: 9 }, (_, i) => {
-    const disc = h('i', { class: 'uc-coin3d-edge' });
-    disc.style.setProperty('--z', `${(i - 4) * 1.5}px`);
-    return disc;
-  });
-  const turn = h('div', { class: 'uc-coin3d-tilt' },
-    h('div', { class: 'uc-coin3d' },
-      h('div', { class: 'uc-coin3d-face uc-coin3d-back' }, ucCoin()),
-      edge,
-      h('div', { class: 'uc-coin3d-face uc-coin3d-front' }, ucCoin())));
-  const stage = h('div', { class: 'uc-hero-coin', 'aria-hidden': 'true' }, h('div', { class: 'uc-hero-glow' }), turn);
-  cleanups.push(tilt(stage, turn, { max: 22, baseX: 8, baseY: -14 }));
-  return stage;
-}
 
 // ---------- handing orders to the seller ----------
 
@@ -200,7 +184,7 @@ function packCard(p) {
       onClick: () => addOne(p.uc),
     }, 'Səbətə əlavə et');
   return h('li', { class: ['uc-pack', qty ? 'is-in-cart' : null] },
-    ucCoin({ class: 'uc-pack-coin' }),
+    packArt(p.uc),
     h('h3', { class: 'uc-pack-amount' }, h('span', { class: 'uc-pack-num' }, digits(p.uc)), h('span', { class: 'uc-pack-unit' }, 'UC')),
     h('p', { class: 'uc-pack-price' }, formatPrice(p.price)),
     action);
@@ -614,19 +598,22 @@ export async function ucView() {
     onCartRefused: () => load(),
   });
 
+  const gear = gearViewer();
+  cleanups.push(gear.cleanup);
+
   const node = h('div', { class: 'page-uc' },
     h('section', { class: 'uc-hero container', 'aria-labelledby': 'uc-title' },
-      h('div', { class: 'uc-hero-copy' },
+      battleStage(
         h('h1', { id: 'uc-title' }, 'PUBG Mobile UC'),
         h('p', { class: 'lead' }, UC_DESCRIPTION),
-        h('p', { class: 'uc-hero-how' }, 'Paketi seçin, oyun ID-nizi yazın və sifarişi təsdiqləyin. Satıcı sizinlə əlaqə saxlayıb UC-ni hesabınıza yükləyəcək.')),
-      heroCoin(cleanups)),
+        h('p', { class: 'uc-hero-how' }, 'Paketi seçin, oyun ID-nizi yazın və sifarişi təsdiqləyin. Satıcı sizinlə əlaqə saxlayıb UC-ni hesabınıza yükləyəcək.'))),
     h('div', { class: 'uc-shop container' },
       h('section', { class: 'uc-packs', 'aria-labelledby': 'uc-packs-title' },
         h('h2', { id: 'uc-packs-title', class: 'uc-side-title' }, 'UC paketləri'),
         packsBox,
         barBox),
       h('aside', { class: 'uc-side', 'aria-label': 'Səbət və sifarişlər' }, cartBox, ordersBox)),
+    h('div', { class: 'container' }, gear.node),
     dialog.el);
 
   cleanups.push(onCartChange(() => { if (!disposed) renderShop(); }));

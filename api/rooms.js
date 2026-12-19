@@ -14,6 +14,10 @@
  * and each player only ever receives their own view (domino hands stay
  * hidden). Database access goes through functions that require
  * GAME_SERVER_SECRET, so a player cannot write the room directly.
+ *
+ * Nərd has a move clock: when the side to move does nothing for 2 minutes the
+ * next look at the room (a poll or a late move) calls the game off with no
+ * winner (result reason 'idle'); the view says how long is left (idleLeftMs).
  */
 
 import { randomInt } from 'node:crypto';
@@ -55,6 +59,23 @@ async function call(fn, args, token) {
   return result.data;
 }
 
+/** Nərd: a game nobody moves in for the game's idle limit is called off. */
+const idleLimit = (game) => (game && game.idleLimitMs) || 0;
+const idleFor = (room) => Date.now() - new Date(room.updated_at).getTime();
+const idleExpired = (room, game) => room.status === 'playing' && idleLimit(game) > 0 && idleFor(room) > idleLimit(game);
+
+/** Calls an idle game off (no winner). If someone saved first, the room as it is now. */
+async function callOff(room, token) {
+  const game = GAMES[room.game];
+  const turn = game.turn(room.state);
+  try {
+    return await save(room, token, room.state, { winner: null, reason: 'idle', idle: typeof turn === 'number' ? turn : null, points: 0 });
+  } catch (err) {
+    if (err.code !== 'VERSION_CONFLICT') throw err;
+    return call('game_room_get', { p_id: room.id }, token);
+  }
+}
+
 function seatOf(room, userId) {
   if (room.host_id === userId) return 0;
   if (room.guest_id === userId) return 1;
@@ -66,7 +87,8 @@ function view(room, userId) {
   const game = GAMES[room.game];
   const you = seatOf(room, userId);
   const turn = room.status === 'playing' ? game.turn(room.state) : null;
-  const idleMs = Date.now() - new Date(room.updated_at).getTime();
+  const idleMs = idleFor(room);
+  const limit = idleLimit(game);
   return {
     id: room.id,
     code: room.code,
@@ -81,6 +103,8 @@ function view(room, userId) {
     result: room.result,
     canClaim: room.status === 'playing' && turn !== null && turn !== you && turn !== 'either' && idleMs > CLAIM_AFTER_MS,
     updatedAt: room.updated_at,
+    // The side to move has this long before the game is called off.
+    ...(limit && room.status === 'playing' ? { idleLimitMs: limit, idleLeftMs: Math.max(0, limit - idleMs) } : {}),
   };
 }
 
@@ -123,6 +147,11 @@ async function handlePost(req, res, token, userId) {
   const you = seatOf(room, userId);
   const game = GAMES[room.game];
   if (!game) throw storeError('ROOM_NOT_FOUND');
+  // Too late: the turn's time ran out, so the game is called off instead.
+  if (body.action !== 'rematch' && idleExpired(room, game)) {
+    const saved = await callOff(room, token);
+    return sendJson(res, 200, { success: true, room: view(saved, userId) });
+  }
   // A stale client (opponent already moved) gets the fresh room instead.
   if (body.version !== undefined && body.version !== room.version) throw storeError('VERSION_CONFLICT');
 
@@ -173,7 +202,11 @@ async function handleGet(req, res, token, userId) {
   }
   const id = params.get('id') || '';
   if (!UUID_PATTERN.test(id)) throw storeError('ROOM_NOT_FOUND');
-  const room = await call('game_room_get', { p_id: id }, token);
+  let room = await call('game_room_get', { p_id: id }, token);
+  if (idleExpired(room, GAMES[room.game])) {
+    seatOf(room, userId); // only a player may call it off
+    room = await callOff(room, token);
+  }
   const known = params.get('v');
   if (known !== null && Number(known) === room.version) {
     return sendJson(res, 200, { success: true, changed: false, version: room.version });

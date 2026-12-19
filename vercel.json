@@ -27,6 +27,10 @@
       "use": "@vercel/static"
     },
     {
+      "src": "img/**/*.webp",
+      "use": "@vercel/static"
+    },
+    {
       "src": "favicon.svg",
       "use": "@vercel/static"
     },

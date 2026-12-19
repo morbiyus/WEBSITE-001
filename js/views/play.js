@@ -32,7 +32,7 @@ const GAMES = {
   nerd: {
     title: 'Nərd', board: true,
     mount: table('nerd', () => import('../games/table/nard-board.js'), 'createNardBoard', { variants: [['uzun', 'Uzun nərd'], ['qisa', 'Qısa nərd']] }),
-    help: 'İki növ: uzun və qısa nərd. Qabı basıb saxla, silkələ və burax: zər masaya atılır (və ya “Avtomatik at”). Sonra daşı seç, işıqlanan nöqtəni seç və gedişi təsdiqlə. Bütün daşlarını birinci çıxaran qazanır.',
+    help: 'İki növ: uzun və qısa nərd. Qabı basıb saxla, silkələ və burax: zər masaya atılır (və ya “Avtomatik at”). Sonra daşı seç və işıqlanan nöqtəni seç: zərlər bitəndə növbə özü rəqibə keçir. Növbəsində 2 dəqiqə gediş etməyən olsa, oyun ləğv olunur. Bütün daşlarını birinci çıxaran qazanır.',
   },
   domino: {
     title: 'Domino', board: true,

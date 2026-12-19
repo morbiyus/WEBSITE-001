@@ -9,6 +9,7 @@ import { tilt } from '../ui/tilt.js';
 import { productCard, emptyState, errorState, loading, pageHead } from '../ui/components.js';
 import { PLATFORMS, DEFAULT_PLATFORM, platformBySlug } from '../lib/platforms.js';
 import { ucCoin, ucShelf, UC_DESCRIPTION } from './uc.js';
+import { battleStage, gearViewer } from '../ui/battle.js';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -111,12 +112,11 @@ export async function catalogView({ query, path }) {
     onClick: () => select(platformBySlug(DEFAULT_PLATFORM), { focus: true }),
   }, 'PUBG Mobile UC paketlərinə bax');
 
-  const panelHead = (p, text, action) => h('div', { class: 'platform-panel-head' },
+  const panelHead = (p, text) => h('div', { class: 'platform-panel-head' },
     h('span', { class: 'platform-panel-icon' }, glyph(p)),
     h('div', { class: 'platform-panel-copy' },
-      h('h2', { id: 'platform-title', tabindex: '-1' }, p.slug === 'pubg-mobile' ? 'PUBG Mobile UC' : p.name),
-      text ? h('p', { class: 'platform-panel-text' }, text) : null),
-    action || null);
+      h('h2', { id: 'platform-title', tabindex: '-1' }, p.name),
+      text ? h('p', { class: 'platform-panel-text' }, text) : null));
 
   const soonBody = (p) => h('div', { class: 'platform-soon' },
     h('ul', { class: 'platform-ghosts', 'aria-hidden': 'true' },
@@ -143,10 +143,15 @@ export async function catalogView({ query, path }) {
     const p = current;
     if (p.slug === 'pubg-mobile') {
       const shelf = ucShelf();
-      panelCleanup = shelf.cleanup;
+      const gear = gearViewer();
+      panelCleanup = () => { shelf.cleanup(); gear.cleanup(); };
       panel.replaceChildren(
-        panelHead(p, UC_DESCRIPTION, h('a', { class: 'section-link', href: '#/uc' }, 'UC səhifəsi')),
-        shelf.node);
+        battleStage(
+          h('h2', { id: 'platform-title', tabindex: '-1' }, 'PUBG Mobile UC'),
+          h('p', { class: 'lead' }, UC_DESCRIPTION),
+          h('a', { class: 'section-link', href: '#/uc' }, 'UC səhifəsi')),
+        shelf.node,
+        gear.node);
     } else if (p.slug === 'reqemsal') {
       panel.replaceChildren(panelHead(p, p.blurb), digitalBody());
     } else {

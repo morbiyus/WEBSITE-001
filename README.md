@@ -14,7 +14,7 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 | Məhsul | `#/mehsul/<slug>` | Təfərrüatlar və sifariş forması |
 | Sifariş | `#/sifaris/<id>` | Status xətti, məbləğ, qeydlər, gözləmədə olan sifarişi ləğv etmək |
 | Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
-| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Nərd iki növdə: **uzun** və **qısa**; zəri oyunçu qabı silkələyib özü atır (və ya “Avtomatik at”). Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir, masadakı daşlar ekrana sığmayanda döngə edib qıvrılır |
+| Masa oyunları | `#/oyna/sahmat`, `#/oyna/nerd`, `#/oyna/domino` | Kompüterə qarşı (3 səviyyə) və ya dostla onlayn (otaq kodu / dəvət linki). Nərd iki növdə: **uzun** və **qısa**; zəri oyunçu qabı silkələyib özü atır (və ya “Avtomatik at”), hər nöqtənin kənarında lövhəyə kəsilmiş yarım halqa var və ilk daş ora oturur, həm sənin, həm rəqibin gedişi animasiya ilə sürüşür; zərlər bitəndə növbə özü keçir, növbəsində 2 dəqiqə gediş etməyən olsa oyun ləğv olunur (onlayn bunu server yoxlayır); 5 lövhə var, hər biri öz materialı və daşları ilə: Qara-qızılı (qara ağac və bürünc), Qoz ağacı (marketri), Yaşıl mahud (mahagon qutu), Lacivərd (əl tikişli dəri), Mərmər. Domino iki növdə: **101** və **Telefon** (qaydalar oyun səhifəsində); bazardan daşı oyunçu özü seçir, masadakı daşlar ekrana sığmayanda döngə edib qıvrılır |
 | Pulsuz oyunlar | `#/oyunlar`, `#/oyna/<slug>` | Snake, Klikləyici, Yaddaş (rekordlar brauzerdə saxlanılır) |
 | Human Anatomy AZE | `#/oyna/human-anatomy-aze` | İnsan bədəninin 2D fizika laboratoriyası: 10 alət (tut və at, zərbə, tapança, partlayış, top, kürə, qutu, platforma, sil, müalicə), 3 səhnə, 3 cazibə, yavaş hərəkət. Zədələr orqanlara, sümüklərə və həyati göstəricilərə təsir edir; “Anatomiya” görünüşü skeleti və orqanları göstərir. Qan: güclü zərbədə, güllədə və partlayışda sıçrayır, yara ürək döyündükcə qanayır və qanaxma zamanla zəifləyir, damcılar döşəməyə, pillələrə, masaya və platformalara düşüb iz qoyur; “Qan” düyməsi (Q) onu söndürür, seçim brauzerdə yadda qalır. Qan yalnız görüntüdür, həyati göstəricilərə təsir etmir. Telefonda alətlər fiqurun altındadır |
 | Admin | `#/admin` | Sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
@@ -121,6 +121,31 @@ BASE=http://localhost:3000 SB_URL=https://<test-ref>.supabase.co SB_KEY=<test pu
 ```
 
 `rooms-check.mjs` üç müvəqqəti hesabla hər oyunu onlayn oynayır və bazaya birbaşa hücum cəhdlərini yoxlayır; sonda test hesablarını silmək üçün SQL göstərir.
+
+## Nərdin şəkilləri
+
+Lövhələr, daşlar, zərlər və qab `img/nard/` qovluğundadır. Onları `scripts/nard-art/` çəkir: forma, material və işıq kodda hesablanır, kənardan şəkil götürülmür. Nəyisə dəyişəndən sonra (Edge və ya Chrome lazımdır):
+
+```bash
+node scripts/nard-art/render.mjs            # hamısı, bir neçə dəqiqə
+node scripts/nard-art/render.mjs qoz taxta  # yalnız adı çəkilənlər
+```
+
+Ölçülər `js/games/table/nard-board.js` ilə eynidir: birini dəyişəndə o birini də dəyişin.
+
+## Digər şəkillər: oyunlar, imza, PUBG Mobile
+
+Nərddən başqa bütün 3D şəkilləri `scripts/art3d/` çəkir: əşya kodda modelləşdirilir, işığı videokart hesablayır. Süni intellekt generatoru və hazır model işlədilmir. Qaydalar və nümunələr: `scripts/art3d/README.md`.
+
+```bash
+node scripts/art3d/render.mjs battle-stage          # bir səhnənin bütün şəkilləri
+node scripts/art3d/render.mjs battle-items tava     # yalnız adı çəkilən
+node scripts/art3d/render.mjs chess --draft         # tez baxış üçün
+```
+
+- `img/signature.webp` girişdəki imzadır. Qələmin yolu `js/ui/signature.js`, animasiya `js/ui/intro.js` faylındadır: ana səhifədə hər açılışda, digər səhifələrdə hər vərəqdə bir dəfə göstərilir.
+- `img/pubg/` yalnız kataloqun PUBG Mobile bölməsində və `#/uc` səhifəsində işlənir (`js/ui/battle.js`). Modellər real əşyaların ölçülərinə görə qurulub; oyunun rəsmi təsvirləri və loqoları işlədilmir.
+- `img/ronaldo/` ana səhifədəki azarkeş bölməsidir. Foto müəlliflik hüququ ilə qoruna bilər; tələb gəlsə, `js/views/home.js` faylından `ronaldoSection` çıxarılır.
 
 ## Yerli işə salmaq
 

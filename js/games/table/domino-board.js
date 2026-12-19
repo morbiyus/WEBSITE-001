@@ -4,7 +4,22 @@
 // tile from the bazar yourself. Two rule sets: 101 and Telefon.
 import { h } from '../../lib/dom.js';
 import { placements } from '../../engines/domino.js';
-import { dominoSvg } from './art.js';
+
+// The pictures (scripts/art3d/scenes/domino*.mjs). dik and yatiq hold all 49
+// pairs, standing and lying: 7 columns for b, 7 rows for a. Both are needed
+// because the light must not turn with the tile.
+const ART = '/img/domino/';
+const PICTURES = ['dik', 'yatiq', 'arxa', 'kolge-dik', 'kolge-yatiq', 'mahud', 'cerceve', 'halqa'];
+
+/** A tile: `a` on the left/top half, `b` on the right/bottom half; or its back. */
+function dominoTile(a, b, { vertical = false, back = false } = {}) {
+  const tile = h('span', { class: ['domino', vertical ? 'is-standing' : 'is-lying', back && 'is-back'], 'aria-hidden': 'true' });
+  if (!back) {
+    tile.style.setProperty('--a', a);
+    tile.style.setProperty('--b', b);
+  }
+  return tile;
+}
 
 const split = (tile) => tile.split('-').map(Number);
 const SIDE_LABEL = { left: 'Sola qoy', right: 'Sağa qoy', up: 'Yuxarı qoy', down: 'Aşağı qoy' };
@@ -36,6 +51,7 @@ export function rulesFor(variant) {
 }
 
 export function createDominoBoard({ onMove }) {
+  PICTURES.forEach((name) => { new Image().src = `${ART}${name}.webp`; }); // before the first deal
   const opponent = h('div', { class: 'dom-opponent', 'aria-label': 'Rəqibin daşları' });
   const table = h('div', { class: 'dom-table', role: 'list', 'aria-label': 'Masadakı daşlar' });
   const tableWrap = h('div', { class: 'dom-table-wrap', tabindex: '0', 'aria-label': 'Masa' }, table);
@@ -212,7 +228,7 @@ export function createDominoBoard({ onMove }) {
         node = h('div', {
           class: ['dom-link', b.p.house && 'is-house', animate && prevKnown && !shownTiles.has(b.p.tile) && 'is-new'],
           role: 'listitem', 'aria-label': b.p.house ? `Ev: ${b.p.tile}` : b.p.tile,
-        }, dominoSvg(a, c, { vertical: b.h > b.w }));
+        }, dominoTile(a, c, { vertical: b.h > b.w }));
       }
       Object.assign(node.style, { left: `${b.x - minX}px`, top: `${b.y - minY}px`, width: `${b.w}px`, height: `${b.h}px` });
       return node;
@@ -261,7 +277,7 @@ export function createDominoBoard({ onMove }) {
   // ---------- painting ----------
   function paint() {
     opponent.replaceChildren(
-      ...Array.from({ length: view.opponentCount }, () => h('span', { class: 'dom-back' }, dominoSvg(0, 0, { vertical: true, back: true }))),
+      ...Array.from({ length: view.opponentCount }, () => h('span', { class: 'dom-back' }, dominoTile(0, 0, { vertical: true, back: true }))),
       h('span', { class: 'dom-count' }, `Rəqib: ${view.opponentCount} daş`));
 
     paintTable(true);
@@ -275,8 +291,8 @@ export function createDominoBoard({ onMove }) {
         ? h('button', {
           type: 'button', class: 'dom-yard-tile is-pickable', 'aria-label': `Bazardan ${k + 1}-ci daşı götür`,
           onClick: () => onMove({ type: 'draw', index: k }),
-        }, dominoSvg(0, 0, { vertical: true, back: true }))
-        : h('span', { class: 'dom-yard-tile', 'aria-hidden': 'true' }, dominoSvg(0, 0, { vertical: true, back: true }))))));
+        }, dominoTile(0, 0, { vertical: true, back: true }))
+        : h('span', { class: 'dom-yard-tile', 'aria-hidden': 'true' }, dominoTile(0, 0, { vertical: true, back: true }))))));
 
     const mine = myTurn();
     hand.replaceChildren(...view.hand.map((tile) => {
@@ -289,7 +305,7 @@ export function createDominoBoard({ onMove }) {
         'aria-pressed': picked === tile ? 'true' : 'false',
         disabled: !mine,
         onClick: () => pick(tile),
-      }, dominoSvg(a, b, { vertical: true }));
+      }, dominoTile(a, b, { vertical: true }));
     }));
 
     const mustPass = mine && !canPlay() && view.boneyardCount === 0;
@@ -336,7 +352,7 @@ export function createDominoBoard({ onMove }) {
       h('div', { class: 'dom-reveal' },
         h('span', { class: 'dom-reveal-label' }, 'Rəqibin daşları:'),
         rr.hands[1 - you].length
-          ? rr.hands[1 - you].map((t) => h('span', { class: 'dom-mini' }, dominoSvg(...split(t))))
+          ? rr.hands[1 - you].map((t) => h('span', { class: 'dom-mini' }, dominoTile(...split(t))))
           : h('span', null, 'qalmadı')),
       view.winner === null && ctx.canRound
         ? h('button', { type: 'button', class: 'btn btn-primary', onClick: () => onMove({ type: 'next-round' }) }, 'Növbəti raund')
@@ -378,7 +394,7 @@ export function createDominoBoard({ onMove }) {
     const box = el.getBoundingClientRect();
     if (!box.width) return null;
     const layer = h('div', { class: 'dom-shuffle', 'aria-hidden': 'true' });
-    const tiles = Array.from({ length: 28 }, () => h('span', { class: 'dom-shuffle-tile' }, dominoSvg(0, 0, { vertical: true, back: true })));
+    const tiles = Array.from({ length: 28 }, () => h('span', { class: 'dom-shuffle-tile' }, dominoTile(0, 0, { vertical: true, back: true })));
     layer.append(...tiles);
     el.classList.add('is-dealing');
     el.appendChild(layer);

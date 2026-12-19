@@ -157,6 +157,60 @@ test('rooms: resign gives the opponent the win; claim needs an idle opponent', a
   assert.equal(own.body.code, 'CLAIM_TOO_EARLY', 'cannot claim on your own turn');
 });
 
+test('rooms: a nərd game nobody moves in for 2 minutes is called off, even a late move', async () => {
+  const row = roomRow('nerd', { updated_at: new Date(Date.now() - 2 * 60 * 1000 - 5000).toISOString() });
+  const saves = [];
+  fetchMock = mockFetch({
+    'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: row }),
+    'POST /rest/v1/rpc/game_room_save': ({ body }) => {
+      saves.push(body);
+      return { status: 200, body: { ...row, state: body.p_state, status: body.p_status, result: body.p_result, version: 4, updated_at: new Date().toISOString() } };
+    },
+  });
+  const poll = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}&v=3`, cookie: guestCookie });
+  assert.equal(poll.statusCode, 200);
+  assert.equal(poll.body.changed, true, 'the poll sees the game called off');
+  assert.equal(poll.body.room.status, 'finished');
+  assert.equal(saves[0].p_status, 'finished');
+  assert.deepEqual(saves[0].p_result, { winner: null, reason: 'idle', idle: 0, points: 0 }, 'white was to move');
+  assert.equal(poll.body.room.idleLeftMs, undefined, 'no clock on a finished game');
+
+  const late = await run(rooms, { body: { action: 'move', id: ROOM_ID, version: 3, move: { type: 'roll' } }, cookie: hostCookie });
+  assert.equal(late.statusCode, 200);
+  assert.equal(late.body.room.status, 'finished');
+  assert.deepEqual(saves[1].p_state, row.state, 'the late throw is not played');
+  assert.equal(saves[1].p_result.reason, 'idle');
+});
+
+test('rooms: a lively nərd game reports the time left; chess has no move clock', async () => {
+  const nerd = roomRow('nerd', { updated_at: new Date(Date.now() - 30 * 1000).toISOString() });
+  const chess = roomRow('sahmat', { updated_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() });
+  let row = nerd;
+  fetchMock = mockFetch({
+    'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: row }),
+    'POST /rest/v1/rpc/game_room_save': () => { throw new Error('nothing should be saved'); },
+  });
+  const res = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}`, cookie: hostCookie });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.room.status, 'playing');
+  assert.equal(res.body.room.idleLimitMs, 2 * 60 * 1000);
+  assert.ok(res.body.room.idleLeftMs > 85 * 1000 && res.body.room.idleLeftMs <= 90 * 1000, `about 90 s left, got ${res.body.room.idleLeftMs}`);
+  row = chess;
+  const slow = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}`, cookie: hostCookie });
+  assert.equal(slow.body.room.status, 'playing', 'a slow chess game is not called off');
+  assert.equal(slow.body.room.idleLeftMs, undefined);
+});
+
+test('rooms: an outsider cannot call an idle game off', async () => {
+  const row = roomRow('nerd', { updated_at: new Date(Date.now() - 5 * 60 * 1000).toISOString(), guest_id: '99999999-9999-4999-8999-999999999999' });
+  fetchMock = mockFetch({
+    'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: row }),
+    'POST /rest/v1/rpc/game_room_save': () => { throw new Error('an outsider must not save'); },
+  });
+  const res = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}`, cookie: guestCookie });
+  assert.equal(res.statusCode, 404);
+});
+
 test('rooms: secret mismatch in the database → 503, logged without details', async () => {
   fetchMock = mockFetch({ 'POST /rest/v1/rpc/game_room_get': () => ({ status: 400, body: { code: 'P0001', message: 'SERVER_SECRET' } }) });
   const original = console.error;

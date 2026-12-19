@@ -70,7 +70,7 @@ test('vercel.json builds and routes every API function, and nothing else', () =>
 test('static assets the page needs are included in the deployment', () => {
   const config = JSON.parse(read('vercel.json'));
   const globs = config.builds.filter((b) => b.use === '@vercel/static').map((b) => b.src);
-  for (const g of ['index.html', 'css/*.css', 'js/**/*.js', 'fonts/*', 'img/**/*.svg', 'img/**/*.jpg', 'favicon.svg']) {
+  for (const g of ['index.html', 'css/*.css', 'js/**/*.js', 'fonts/*', 'img/**/*.svg', 'img/**/*.jpg', 'img/**/*.webp', 'favicon.svg']) {
     assert.ok(globs.includes(g), `${g} is deployed`);
   }
   assert.ok(existsSync(root + 'fonts/archivo-latin-standard-normal.woff2'));
@@ -80,6 +80,75 @@ test('static assets the page needs are included in the deployment', () => {
   for (const slug of ['snake', 'klikleyici', 'yaddas', 'sahmat', 'nerd', 'domino', 'human-anatomy-aze']) {
     assert.ok(existsSync(root + `img/covers/${slug}.jpg`), `img/covers/${slug}.jpg exists`);
   }
+});
+
+test('every nərd picture the board and the stylesheet ask for is in img/nard', () => {
+  const board = read('js/games/table/nard-board.js');
+  const themes = [...board.matchAll(/^  \['(\w+)', '[^']+', '(\w+)'\],$/gm)].map((m) => [m[1], m[2]]);
+  assert.equal(themes.length, 5);
+  const looks = Number(/const LOOKS = (\d+)/.exec(board)[1]);
+  const files = new Set(['qab', ...[1, 2, 3, 4, 5, 6].map((v) => `zer-${v}`)]);
+  const css = read('css/style.css');
+  for (const [id, set] of themes) {
+    for (const file of [id, `${id}-numune`]) {
+      files.add(file);
+      assert.ok(css.includes(`url('/img/nard/${file}.webp')`), `${file} is shown by the stylesheet`);
+    }
+    for (const side of ['ag', 'qara']) for (const n of ['yan', ...Array.from({ length: looks }, (_, i) => i + 1)]) files.add(`${set}-${side}-${n}`);
+  }
+  const there = readdirSync(root + 'img/nard').map((f) => f.replace(/\.webp$/, ''));
+  assert.deepEqual([...files].sort(), there.sort(), 'no picture missing, none left over');
+});
+
+/** Width and height from a WebP file's first bytes. */
+function webpSize(path) {
+  const b = readFileSync(root + path);
+  assert.equal(b.toString('latin1', 8, 12), 'WEBP', `${path} is a WebP picture`);
+  const kind = b.toString('latin1', 12, 16);
+  if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  if (kind === 'VP8L') { const n = b.readUInt32LE(21); return [1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}
+
+test('every picture of the PUBG Mobile scenery is in img/pubg, and the turntables have the size the code expects', () => {
+  const code = read('js/ui/battle.js');
+  const used = new Set([...code.matchAll(/\$\{ART\}([\w-]+)\.webp/g)].map((m) => m[1]));
+  for (const m of code.matchAll(/, '(uc-\w+)'\]/g)) used.add(m[1]);
+  const gear = [...code.matchAll(/file: '([\w-]+)', name: '[^']+', w: (\d+), h: (\d+), frames: (\d+), cols: (\d+)/g)];
+  assert.equal(gear.length, 5);
+  for (const [, file, w, h, frames, cols] of gear) {
+    used.add(file);
+    assert.deepEqual(webpSize(`img/pubg/${file}.webp`), [w * cols, h * Math.ceil(frames / cols)], `${file}: one full turn`);
+  }
+  const there = readdirSync(root + 'img/pubg').map((f) => f.replace(/\.webp$/, ''));
+  assert.deepEqual([...used].sort(), there.sort(), 'no picture missing, none left over');
+});
+
+test('the weapons and figures stay in the PUBG Mobile parts of the site', () => {
+  const users = frontendFiles().filter((f) => /\bbattle\.js['"]|img\/pubg/.test(read(f))).map((f) => f.replace(/\\/g, '/'));
+  assert.deepEqual(users.sort(), ['js/ui/battle.js', 'js/views/catalog.js', 'js/views/uc.js']);
+  assert.ok(!read('css/style.css').includes('img/pubg'));
+});
+
+test('the entrance shows the signature: its picture is preloaded and it can never lock the page', () => {
+  const html = read('index.html');
+  assert.match(html, /<link rel="preload" href="\/img\/signature\.webp" as="image" type="image\/webp">/);
+  assert.match(html, /<div class="intro" id="intro"><\/div>/);
+  assert.match(read('js/main.js'), /\n\s*playIntro\(\)/);
+  const intro = read('js/ui/intro.js');
+  assert.match(intro, /prefers-reduced-motion/);
+  const css = read('css/style.css');
+  assert.match(css, /@media \(scripting: none\)/);
+  assert.match(css, /\.intro \{[^}]*animation: intro-failsafe 1ms 9s forwards;/, 'a failsafe hides the entrance if the script never runs');
+  assert.match(css, /\.intro \{ animation: intro-failsafe 1ms 9s forwards !important; \}/, 'and reduced motion keeps it');
+  webpSize('img/signature.webp');
+});
+
+test('the Ronaldo section says it is not an advertisement and has its pictures', () => {
+  const home = read('js/views/home.js');
+  assert.ok(home.includes('rəsmi əməkdaşlıq və ya reklam deyil'));
+  assert.deepEqual(webpSize('img/ronaldo/ronaldo-7.webp'), [1800, 1000]);
+  assert.deepEqual(webpSize('img/ronaldo/ronaldo-7-tall.webp'), [900, 1125]);
 });
 
 test('security headers are configured for every route, with a strict CSP', () => {

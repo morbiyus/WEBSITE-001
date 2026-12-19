@@ -1,9 +1,12 @@
 // VAZEDGAME — Klikləyici: hit the moving target as often as you can in 30 s.
-import { h, eagle } from '../lib/dom.js';
+// The target is a struck gold medal lying in a leather-lined walnut tray; the
+// pictures in img/clicker are rendered by scripts/art3d/scenes/clicker*.mjs.
+import { h } from '../lib/dom.js';
 import { readBest, writeBest } from './storage.js';
 
 const DURATION = 30;
 const BEST_KEY = 'vg_clicker_best';
+const PICTURES = ['tepsi', 'medal', 'kolge', 'donme', 'iz'];
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function mountClicker(root) {
@@ -16,12 +19,14 @@ export function mountClicker(root) {
   const scoreEl = h('output', { class: 'stat-value' }, '0');
   const timeEl = h('output', { class: 'stat-value' }, String(DURATION));
   const bestEl = h('output', { class: 'stat-value' }, String(best));
+  PICTURES.forEach((name) => { new Image().src = `/img/clicker/${name}.webp`; }); // before the first medal
   const target = h('button', { type: 'button', class: 'clicker-target', 'aria-label': 'Hədəf', hidden: true },
-    h('span', { class: 'clicker-medal' }, eagle()));
+    h('span', { class: 'clicker-shadow' }), h('span', { class: 'clicker-medal' }));
   const overlay = h('div', { class: 'game-overlay' });
   const timebar = h('span', { class: 'clicker-timebar', 'aria-hidden': 'true' }, h('span'));
+  const marks = h('div', { class: 'clicker-marks', 'aria-hidden': 'true' }); // no z-index: a dent must blend with the leather
   const fxLayer = h('div', { class: 'clicker-fx-layer', 'aria-hidden': 'true' });
-  const field = h('div', { class: 'clicker-field' }, timebar, fxLayer, target, overlay);
+  const field = h('div', { class: 'clicker-field' }, marks, timebar, fxLayer, target, overlay);
   const fxTimers = new Set();
   const startBtn = h('button', { type: 'button', class: 'btn btn-primary', onClick: () => start() }, 'Başla');
 
@@ -31,7 +36,7 @@ export function mountClicker(root) {
       h('div', { class: 'stat stat-time' }, h('span', { class: 'stat-label' }, 'Vaxt'), timeEl),
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Rekord'), bestEl),
       h('div', { class: 'game-buttons' }, startBtn)),
-    h('div', { class: 'game-stage game-stage-wide' }, field));
+    h('div', { class: 'game-stage game-stage-wide' }, h('div', { class: 'clicker-tray' }, field)));
 
   function showIntro(text) {
     overlay.replaceChildren(
@@ -57,16 +62,28 @@ export function mountClicker(root) {
     }
   }
 
-  // A ring and a floating score where the click landed.
+  /** Shows el in a layer of the field for a moment. */
+  function briefly(el, ms, layer = fxLayer) {
+    layer.appendChild(el);
+    const id = setTimeout(() => { el.remove(); fxTimers.delete(id); }, ms);
+    fxTimers.add(id);
+  }
+
+  // A floating score where the click landed; a miss also leaves a fingertip's
+  // dent in the leather that slowly fills again.
   function effect(x, y, text, kind) {
     if (calm()) return;
-    const fx = h('span', { class: ['clicker-fx', `is-${kind}`] },
-      h('span', { class: 'clicker-ring' }), h('span', { class: 'clicker-pop' }, text));
-    fx.style.left = `${Math.round(x)}px`;
-    fx.style.top = `${Math.round(y)}px`;
-    fxLayer.appendChild(fx);
-    const id = setTimeout(() => { fx.remove(); fxTimers.delete(id); }, 760);
-    fxTimers.add(id);
+    const at = (el) => { el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`; return el; };
+    if (kind === 'miss') briefly(at(h('span', { class: 'clicker-dent' })), 1500, marks);
+    briefly(at(h('span', { class: ['clicker-pop', `is-${kind}`] }, text)), 760);
+  }
+
+  // The struck medal turns over and flies off where it lay.
+  function flickAway() {
+    if (calm()) return;
+    const coin = h('span', { class: 'clicker-flip' }, h('span', { class: 'clicker-shadow' }), h('span', { class: 'clicker-turn' }));
+    for (const k of ['left', 'top', 'width', 'height']) coin.style[k] = target.style[k];
+    briefly(coin, 520);
   }
 
   function pointIn(e, el) {
@@ -126,6 +143,7 @@ export function mountClicker(root) {
     if (!playing) return;
     score += 1;
     scoreEl.textContent = String(score);
+    flickAway();
     effect(...pointIn(e, target), '+1', 'hit');
     moveTarget();
   });

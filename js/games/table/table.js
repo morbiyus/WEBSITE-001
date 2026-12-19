@@ -39,6 +39,12 @@ const picked = (form, name) => (form.querySelector(`input[name="${name}"]:checke
 function resultText(gameId, result, you) {
   if (!result) return ['', ''];
   const won = result.winner === you;
+  if (result.reason === 'idle') {
+    const mins = Math.round((GAMES[gameId].idleLimitMs || 2 * 60 * 1000) / 60000);
+    return ['Oyun ləğv olundu', result.idle === you
+      ? `Növbəndə ${mins} dəqiqə ərzində gediş etmədin.`
+      : `Rəqib növbəsində ${mins} dəqiqə ərzində gediş etmədi.`];
+  }
   if (result.winner === null) {
     const draws = {
       stalemate: 'Pat: hərəkət edə bilən fiqur qalmadı.',
@@ -65,6 +71,9 @@ function resultText(gameId, result, you) {
 export function mountTable(root, { gameId, makeBoard, query, variants = null, rules = null }) {
   ensureDefs();
   const game = GAMES[gameId];
+  // Nərd: whoever lets this pass on their turn has the game called off.
+  const idleLimit = game.idleLimitMs || 0;
+  const idleMinutes = Math.round(idleLimit / 60000);
   const storeKey = `vg_table_${gameId}`;
   const variantKey = `vg_table_${gameId}_variant`;
   const variantName = (v) => (variants ? (variants.find(([id]) => id === v) || variants[0])[1] : '');
@@ -92,19 +101,60 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   const players = h('ol', { class: 'players' });
   const status = h('p', { class: 'table-status', 'aria-live': 'polite' });
+  const clock = h('p', { class: 'turn-timer', role: 'timer', hidden: true });
   const actions = h('div', { class: 'table-actions' });
   const roomInfo = h('div', { class: 'room-info' });
-  panel.append(players, status, board.side, actions, roomInfo);
+  panel.append(players, status, clock, board.side, actions, roomInfo);
+
+  // ---------------- move clock ----------------
+  // Counts down the time left for the side to move; at zero the game is
+  // called off (here against the computer, by the server online).
+  let deadline = null;   // { at, mine }
+  let clockTimer = null;
+  function setClock(at, mine = false) {
+    deadline = at ? { at, mine } : null;
+    clearInterval(clockTimer);
+    clockTimer = deadline ? setInterval(tickClock, 500) : null;
+    tickClock();
+  }
+  function tickClock() {
+    if (!deadline || disposed) {
+      clock.hidden = true;
+      return;
+    }
+    const left = Math.max(0, deadline.at - Date.now());
+    const sec = Math.ceil(left / 1000);
+    clock.hidden = false;
+    clock.textContent = `${deadline.mine ? 'Gediş üçün vaxtın' : 'Rəqibin vaxtı'}: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    clock.classList.toggle('is-mine', deadline.mine);
+    clock.classList.toggle('is-urgent', sec <= 30);
+    if (left > 0) return;
+    const { mine } = deadline;
+    setClock(null);
+    if (mode === 'local' && local && mine) {
+      local.idle = true;
+      stepLocal();
+    } else if (mode === 'online') {
+      refresh(); // the server calls the game off and says so
+    }
+  }
 
   // ---------------- menu ----------------
   function showMenu({ notice = '', code = '' } = {}) {
     mode = 'menu';
     stopOnline();
     if (local) local.token = null;
+    setClock(null);
     setPanel(false);
     history.replaceState(null, '', `#/oyna/${gameId}`);
 
-    const saved = readJson(storeKey);
+    let saved = readJson(storeKey);
+    if (saved && typeof saved.deadline === 'number' && saved.deadline < Date.now()) {
+      // Left on the player's turn for too long: that game is called off.
+      writeJson(storeKey, null);
+      saved = null;
+      if (!notice) notice = `Yarımçıq oyun ləğv olundu: növbəndə ${idleMinutes} dəqiqə ərzində gediş edilmədi.`;
+    }
     const vsForm = h('form', {
       class: 'mode-form',
       onSubmit: (e) => {
@@ -211,8 +261,10 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     return color ? ` (${color})` : '';
   }
 
+  let shownRoom = null;
   function renderRoom(room, { canMove, canRound, thinking = false }) {
     showBoard();
+    shownRoom = room;
     boardReady = board.render(room.state, { you: room.you, canMove, canRound }) || null;
 
     const names = room.players;
@@ -226,7 +278,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     let text;
     if (room.status === 'finished') {
       const [title, detail] = resultText(gameId, room.result, room.you);
-      text = `${title} ${detail}`;
+      text = `${title}${/[.!?]$/.test(title) ? '' : '.'} ${detail}`;
     } else if (room.turn === 'either') text = 'Raund bitdi. Növbəti raundu başlat.';
     else if (room.turn === room.you) text = `Sənin növbən.${board.describeTurn ? ` ${board.describeTurn(room.state)}` : ''}`;
     else text = thinking ? 'Kompüter düşünür...' : 'Rəqibin növbəsi.';
@@ -234,8 +286,12 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     status.classList.toggle('is-your-turn', room.status === 'playing' && room.turn === room.you);
 
     renderActions(room);
-    if (room.status === 'finished') showResult(room);
-    else overlay.hidden = true;
+    if (room.status !== 'finished') overlay.hidden = true;
+    else if (!boardReady) showResult(room);
+    else {
+      // Let the last move finish on the board first.
+      boardReady.then(() => { if (shownRoom === room && !disposed) showResult(room); });
+    }
   }
 
   function renderActions(room) {
@@ -251,7 +307,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         },
       }, 'Təslim ol');
       list.push(resign);
-      if (mode === 'online' && canClaim(room)) {
+      if (mode === 'online' && !idleLimit && canClaim(room)) {
         list.push(h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: () => onlineAction('claim') }, 'Qələbəni tələb et'));
       }
     } else if (room.status === 'finished') {
@@ -272,11 +328,13 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     if (mode === 'online') {
       roomInfo.replaceChildren(...[h('p', null, 'Otaq kodu: ', h('strong', { class: 'room-code' }, room.code)),
         variants && room.state.variant ? h('p', null, `Oyun növü: ${variantName(room.state.variant)}`) : null,
-        room.status === 'playing' && room.turn !== room.you && room.turn !== 'either' && !canClaim(room)
-          ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsən.')
-          : null].filter(Boolean));
+        room.status === 'playing' && idleLimit
+          ? h('p', { class: 'field-hint' }, `Növbəsində ${idleMinutes} dəqiqə ərzində gediş etməyən olsa, oyun ləğv olunur.`)
+          : room.status === 'playing' && room.turn !== room.you && room.turn !== 'either' && !canClaim(room)
+            ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsən.')
+            : null].filter(Boolean));
     } else {
-      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}`));
+      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}${idleLimit && room.status === 'playing' ? ` Növbəndə ${idleMinutes} dəqiqə ərzində gediş etməsən, oyun ləğv olunur.` : ''}`));
     }
   }
 
@@ -314,9 +372,9 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   function localRoom() {
     const state = local.state;
-    const outcome = local.resigned
-      ? { winner: local.resigned === 'ai' ? local.humanSeat : 1 - local.humanSeat, reason: 'resign', points: 1 }
-      : game.outcome(state);
+    const outcome = local.idle ? { winner: null, reason: 'idle', idle: local.humanSeat, points: 0 }
+      : local.resigned ? { winner: local.resigned === 'ai' ? local.humanSeat : 1 - local.humanSeat, reason: 'resign', points: 1 }
+        : game.outcome(state);
     const turn = outcome ? null : game.turn(state);
     const [me, ai] = names();
     return {
@@ -329,11 +387,16 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     };
   }
 
-  function startLocal({ level, humanSeat, state, variant: rules }) {
+  function startLocal({ level, humanSeat, state, variant: rules, deadline: savedDeadline }) {
     stopOnline();
     mode = 'local';
     overlaySeen = null;
-    local = { level: LEVEL_NAME[level] ? level : 'medium', humanSeat: humanSeat === 1 ? 1 : 0, state: null, resigned: false, token: null };
+    local = {
+      level: LEVEL_NAME[level] ? level : 'medium', humanSeat: humanSeat === 1 ? 1 : 0, state: null, resigned: false, idle: false, token: null,
+      // A resumed game keeps the time that was left on the player's turn.
+      deadline: typeof savedDeadline === 'number' ? savedDeadline : null,
+      resumed: typeof savedDeadline === 'number',
+    };
     try {
       local.state = state || game.create(Math.random, { variant: rules });
       game.turn(local.state);
@@ -350,9 +413,18 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     const token = {};
     local.token = token;
     const room = localRoom();
-    writeJson(storeKey, room.status === 'finished' ? null : { level: local.level, humanSeat: local.humanSeat, state: local.state });
+    // Every step the player takes restarts their clock.
+    const humanTurn = room.status === 'playing' && room.turn === local.humanSeat;
+    if (idleLimit && humanTurn) {
+      if (!local.resumed || !local.deadline) local.deadline = Date.now() + idleLimit;
+    } else {
+      local.deadline = null;
+    }
+    local.resumed = false;
+    writeJson(storeKey, room.status === 'finished' ? null : { level: local.level, humanSeat: local.humanSeat, state: local.state, deadline: local.deadline });
     const aiTurn = room.status === 'playing' && room.turn !== local.humanSeat && room.turn !== 'either';
-    renderRoom(room, { canMove: room.status === 'playing' && room.turn === local.humanSeat, canRound: room.turn === 'either', thinking: aiTurn });
+    renderRoom(room, { canMove: humanTurn, canRound: room.turn === 'either', thinking: aiTurn });
+    setClock(local.deadline, true);
     if (!aiTurn) return;
     if (boardReady) {
       await boardReady; // let the opening animation finish first
@@ -393,6 +465,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   function stopOnline() {
     if (online) clearTimeout(online.timer);
     online = null;
+    setClock(null);
   }
 
   function canClaim(room) {
@@ -444,6 +517,12 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     mode = 'online';
     if (room.status === 'waiting') showWaiting(room);
     else renderRoom(room, { canMove: room.status === 'playing' && room.turn === room.you, canRound: room.status === 'playing' && room.turn === 'either' });
+    // The server says how long the side to move has left (a little grace for the trip here).
+    if (room.status === 'playing' && typeof room.idleLeftMs === 'number' && typeof room.turn === 'number') {
+      setClock(Date.now() + room.idleLeftMs + 600, room.turn === room.you);
+    } else {
+      setClock(null);
+    }
     schedulePoll();
   }
 
@@ -573,6 +652,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   return () => {
     disposed = true;
     stopOnline();
+    clearInterval(clockTimer);
     if (local) local.token = null;
     document.removeEventListener('visibilitychange', onVisible);
   };

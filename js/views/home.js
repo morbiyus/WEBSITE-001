@@ -42,6 +42,23 @@ function hero(cleanups) {
       mark));
 }
 
+/** A fan's corner: the player on the site's own stage. No link and no button here, so it never reads as an advert. */
+function ronaldoSection() {
+  return h('section', { class: 'idol', 'aria-labelledby': 'idol-title' },
+    h('picture', { class: 'idol-picture' },
+      h('source', { media: '(max-width: 900px)', srcset: '/img/ronaldo/ronaldo-7-tall.webp', width: 900, height: 1125 }),
+      h('img', {
+        src: '/img/ronaldo/ronaldo-7.webp', width: 1800, height: 1000, loading: 'lazy', decoding: 'async',
+        alt: 'Cristiano Ronaldo arxadan: qırmızı Portuqaliya formasında, 7 nömrə, qızıl 7 rəqəminin önündə',
+      })),
+    h('div', { class: 'idol-copy container' },
+      h('h2', { id: 'idol-title', class: 'idol-title' },
+        h('span', { class: 'idol-line' }, 'Cristiano'),
+        h('span', { class: 'idol-line' }, 'Ronaldo')),
+      h('p', { class: 'idol-lead' }, 'Meydanda da, oyunda da son dəqiqəyə qədər.'),
+      h('p', { class: 'idol-note' }, 'Azarkeş hörmətidir, rəsmi əməkdaşlıq və ya reklam deyil.')));
+}
+
 const TABLE_GAMES = [
   ['sahmat', 'Şahmat', 'Klassik qaydalar, üç çətinlik səviyyəsi.'],
   ['nerd', 'Nərd', 'Uzun və qısa nərd: zəri qabla at, daşları evə gətir.'],
@@ -113,7 +130,7 @@ export async function homeView() {
   const cleanups = [];
   const steps = stepsSection();
   const content = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()), steps);
-  const node = h('div', { class: 'page-home' }, hero(cleanups), tableGamesSection(cleanups), ucSection(), content);
+  const node = h('div', { class: 'page-home' }, hero(cleanups), ronaldoSection(), tableGamesSection(cleanups), ucSection(), content);
 
   const fill = async () => {
     try {

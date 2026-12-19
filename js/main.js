@@ -4,6 +4,7 @@ import { restoreSession } from './lib/session.js';
 import { mountHeader, mountFooter } from './ui/layout.js';
 import { ensureDefs } from './ui/defs.js';
 import { mountAmbience } from './ui/ambience.js';
+import { playIntro } from './ui/intro.js';
 import { homeView } from './views/home.js';
 import { catalogView } from './views/catalog.js';
 import { productView } from './views/product.js';
@@ -31,6 +32,7 @@ route(/^\/mexfilik$/, privacyView);
 route(/^\/uc$/, ucView);
 route(null, () => notFoundView());
 
+playIntro();
 ensureDefs();
 mountAmbience();
 mountHeader(document.getElementById('site-header'));

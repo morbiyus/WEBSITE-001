@@ -1,20 +1,17 @@
 // VAZEDGAME — Yaddaş: find the 8 pairs in as few moves as possible.
-// Each card is a real two-sided card that turns over in 3D.
-import { h, s, eagle } from '../lib/dom.js';
+// Each card is a real two-sided card that turns over in 3D, lying on a walnut
+// board; the pictures in img/memory are rendered by scripts/art3d/scenes/memory*.mjs.
+import { h } from '../lib/dom.js';
 import { readBest, writeBest } from './storage.js';
 
 const BEST_KEY = 'vg_memory_best';
-const SYMBOLS = {
-  triangle: 'M32 10 L56 52 H8 Z',
-  diamond: 'M32 6 L56 32 L32 58 L8 32 Z',
-  square: 'M12 12 H52 V52 H12 Z',
-  circle: 'M32 8 A24 24 0 1 1 31.99 8 Z',
-  cross: 'M24 8 H40 V24 H56 V40 H40 V56 H24 V40 H8 V24 H24 Z',
-  bolt: 'M36 4 L12 36 H30 L26 60 L52 26 H34 Z',
-  hex: 'M20 8 H44 L58 32 L44 56 H20 L6 32 Z',
-  star: 'M32 4 L39 24 L60 24 L43 37 L50 58 L32 45 L14 58 L21 37 L4 24 L25 24 Z',
+// What is printed on the faces, in the order of img/memory/esyalar.webp (4 x 2).
+const NAMES = {
+  zer: 'zər', top: 'şahmat topu', alma: 'qırmızı alma', acar: 'köhnə açar',
+  zumrud: 'zümrüd', 'qum-saati': 'qum saatı', kompas: 'kompas', uzum: 'üzüm',
 };
-const NAMES = { triangle: 'üçbucaq', diamond: 'romb', square: 'kvadrat', circle: 'dairə', cross: 'xaç', bolt: 'ildırım', hex: 'altıbucaq', star: 'ulduz' };
+const SYMBOLS = Object.keys(NAMES);
+const PICTURES = ['stol', 'arxa', 'uz', 'esyalar', 'kolge', 'kolge-qalxiq', 'mohur'];
 
 function shuffle(list) {
   const a = list.slice();
@@ -41,6 +38,7 @@ export function mountMemory(root) {
   const grid = h('div', { class: 'memory-grid' });
   const overlay = h('div', { class: 'game-overlay', hidden: true });
   const status = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
+  PICTURES.forEach((name) => { new Image().src = `/img/memory/${name}.webp`; }); // the faces and the seal before the first turn
 
   root.append(
     h('div', { class: 'game-bar' },
@@ -48,7 +46,7 @@ export function mountMemory(root) {
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Vaxt'), timeEl),
       h('div', { class: 'stat' }, h('span', { class: 'stat-label' }, 'Ən az gediş'), bestEl),
       h('div', { class: 'game-buttons' }, h('button', { type: 'button', class: 'btn btn-ghost', onClick: () => deal() }, 'Yenidən qarışdır'))),
-    h('div', { class: 'game-stage' }, grid, overlay),
+    h('div', { class: 'game-stage' }, h('div', { class: 'memory-board' }, grid), overlay),
     status);
 
   const fmt = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
@@ -64,13 +62,17 @@ export function mountMemory(root) {
     movesEl.textContent = '0';
     timeEl.textContent = '0:00';
     overlay.hidden = true;
-    const symbols = shuffle([...Object.keys(SYMBOLS), ...Object.keys(SYMBOLS)]);
+    const symbols = shuffle([...SYMBOLS, ...SYMBOLS]);
     cards = symbols.map((symbol, i) => {
+      const print = h('span', { class: 'memory-print' });
+      const at = SYMBOLS.indexOf(symbol);
+      print.style.setProperty('--col', String(at % 4));
+      print.style.setProperty('--row', String(Math.floor(at / 4)));
       const btn = h('button', { type: 'button', class: 'memory-card', 'aria-label': `Kart ${i + 1}, bağlı` },
+        h('span', { class: 'memory-shadow' }),
         h('span', { class: 'memory-inner' },
-          h('span', { class: 'memory-back' }, h('span', { class: 'memory-crest' }, eagle())),
-          h('span', { class: 'memory-face' },
-            s('svg', { viewBox: '0 0 64 64', 'aria-hidden': 'true' }, s('path', { d: SYMBOLS[symbol] })))));
+          h('span', { class: 'memory-back' }),
+          h('span', { class: 'memory-face' }, print, h('span', { class: 'memory-seal' }))));
       btn.style.setProperty('--deal', String(i));
       const card = { symbol, btn, done: false, index: i };
       btn.addEventListener('click', () => flip(card));
