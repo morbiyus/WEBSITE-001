@@ -53,7 +53,7 @@ const readTheme = () => {
 
 const OPENING = 'Kim başlayır: qabdan iki zər atılır, biri sənin, biri rəqibin. Böyük düşən başlayır və ilk gedişi elə həmin iki rəqəmlə oynayır. Bərabər düşsə, zər yenidən atılır.';
 const CONTROLS = 'İdarə: qabı basıb saxla, silkələ və burax, zər masaya atılır (“Zəri at” düyməsi də var; “Avtomatik at” açıq olanda zər öz-özünə atılır). Sonra daşı seç, işıqlanan nöqtəni seç. İki zəri bir daşla oynamaq üçün birbaşa son nöqtəni seçmək olar. Bütün zərlər oynananda növbə özü rəqibə keçir; o vaxta qədər səhvi “Geri al” ilə düzəltmək olar. Növbəsində 2 dəqiqə ərzində heç nə etməyən olsa, oyun ləğv olunur.';
-const RULES = {
+export const RULES = {
   uzun: [
     'Hər oyunçunun 15 daşı var və hamısı “baş”da başlayır: sənin daşların öz tərəfindən sağ yuxarı küncdə, rəqibinki də onun öz tərəfindən sağ yuxarıda (sənə görə sol aşağıda).',
     'Hər iki tərəf eyni istiqamətdə, saat əqrəbinin əksinə gedir. Sənin daşların yuxarı cərgə ilə sola, sonra aşağı cərgə ilə sağa, sağ aşağıdakı evinə (1–6-cı nöqtələr) gedir. Rəqib də öz tərəfindən eyni yolu gedir.',

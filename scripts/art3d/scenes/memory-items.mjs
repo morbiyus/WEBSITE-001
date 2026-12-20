@@ -3,6 +3,7 @@
 // in css/style.css. Real sizes, in centimetres; one sheet of 4 x 2 pictures.
 // The rook is the one of the chess set (chess-set.mjs).
 import { shapes as chessShapes, glsl as chessGlsl } from './chess-set.mjs';
+import { APPLE } from './apple.mjs';
 
 /** The compass dial, in millimetres round its middle: ticks every 5 degrees, longer every 45, and an eight-point rose. */
 const ticks = Array.from({ length: 72 }, (_, i) => {
@@ -33,7 +34,7 @@ const GRAPES = (() => {
     const g = [-2.3 + t * 5.4, Math.cos(a) * s, Math.sin(a) * s, r];
     if (out.every(([x, y, z, q]) => Math.hypot(x - g[0], y - g[1], z - g[2]) > q + r - 0.14)) out.push(g);
   }
-  const low = Math.min(...out.map(([, y, , r]) => y * 0.82 - r));
+  const low = Math.min(...out.map(([, y, , r]) => y * 0.82 - r)) + 0.2; // its weight presses the lowest berries flat
   return { axis: -low, berries: out.map(([x, y, z, r]) => [x, y * 0.82 - low, z, r]) }; // a bunch lying down settles a little flatter
 })();
 
@@ -55,15 +56,16 @@ float keyShape(vec3 q) { // q: along the key (bow at -x), y up through its middl
 }
 `;
 /** Per thing, in the order of NAMES in js/games/memory.js (die, rook, apple, key, emerald, hourglass, compass, grapes): what the camera looks at, how far, how high (degrees), bounds. */
+const TENT = [[0.5, 0.5, 0.48], [0.2, 0.2, 0.19], [0.06, 0.055, 0.05]]; // a light tent: glass shows its room
 const VIEW = [
-  { at: [0.5, 0.8, 0], far: 10.6, up: 24, min: [-1.3, 0, -1.3], max: [1.3, 1.7, 1.3] },
-  { at: [1.5, 2.45, 0], far: 18.5, up: 14, min: [-1.8, 0, -1.8], max: [1.8, 5.1, 1.8] },
-  { at: [2.1, 3.6, 0], far: 35, up: 18, min: [-4.1, 0, -4.1], max: [4.4, 8, 4.1] },
-  { at: [-0.25, 0.2, 0.1], far: 22.5, up: 46, min: [-4.4, 0, -3.6], max: [4.4, 0.5, 3.6] },
-  { at: [0.1, 0.4, 0], far: 6.4, up: 38, min: [-1, 0, -1], max: [1, 1.2, 1], env: [[0.5, 0.5, 0.48], [0.2, 0.2, 0.19], [0.06, 0.055, 0.05]] }, // a light tent: glass shows its room
-  { at: [2.4, 4, 0], far: 28.5, up: 12, min: [-2.5, 0, -2.5], max: [2.5, 8.05, 2.5] },
-  { at: [0.2, 0.3, -0.4], far: 18, up: 40, min: [-2.4, 0, -3.5], max: [2.4, 0.7, 2.4] },
-  { at: [1.2, 2.3, 0], far: 30.5, up: 28, min: [-4.4, 0, -3.3], max: [3.6, 5.7, 3.3] },
+  { at: [0.4, 0.8, 0], far: 9, up: 24, min: [-1.3, 0, -1.3], max: [1.3, 1.7, 1.3] },
+  { at: [1.1, 2.45, 0], far: 15.8, up: 14, min: [-1.8, 0, -1.8], max: [1.8, 5.1, 1.8] },
+  { at: [1.7, 3.7, 0], far: 30.5, up: 18, min: [-4.1, 0, -4.1], max: [4.4, 8, 4.1] },
+  { at: [-0.2, 0.2, 0.1], far: 19, up: 46, min: [-4.4, 0, -3.6], max: [4.4, 0.5, 3.6] },
+  { at: [0.1, 0.4, 0], far: 5.4, up: 38, min: [-1, 0, -1], max: [1, 1.2, 1], env: TENT },
+  { at: [1.8, 4, 0], far: 25, up: 12, min: [-2.5, 0, -2.5], max: [2.5, 8.05, 2.5], env: TENT },
+  { at: [0.2, 0.3, -0.4], far: 16, up: 40, min: [-2.4, 0, -3.5], max: [2.4, 0.7, 2.4] },
+  { at: [0.7, 2.3, 0], far: 27, up: 28, min: [-4.4, 0, -3.3], max: [3.6, 5.7, 3.3] },
 ];
 const f = (v) => v.toFixed(4);
 
@@ -77,6 +79,7 @@ export default {
   shapeSize: 1024,
   steps: 200,
   glsl: `${chessGlsl}
+${APPLE}
 ${KEY}
 const int GRAPES = ${GRAPES.berries.length};
 const vec4 GRAPE[GRAPES] = vec4[](${GRAPES.berries.map((g) => `vec4(${g.map(f).join(',')})`).join(',')});
@@ -101,21 +104,13 @@ float die(vec3 p) {
   return smax(d, .17 - length(vec2(pips(u.xy, v), u.z - SIDE - .115)), .03);
 }
 
-// ---------- 2 the apple: 76 mm, a short stalk ----------
-float apple(vec3 p, out float part) {
-  vec3 q = p - vec3(0., 3.4, 0.); float a = atan(q.z, q.x), y = q.y;
-  float r = length(q.xz), lobes = 1. + .025 * cos(5. * a + .4) * smoothstep(.5, -3., y);
-  float d = sdEllipsoid(vec3(q.x / lobes, y, q.z / lobes) * vec3(1. - .05 * y / 3.4, 1., 1. - .05 * y / 3.4), vec3(3.8, 3.4, 3.75)) * .9;
-  d = smax(d, -(length(q - vec3(0., 3.75, 0.)) - 1.05), .9);   // the hollow round the stalk
-  d = smax(d, -(length(q - vec3(.05, -3.75, 0.)) - .65), .6); // the eye underneath
-  vec3 s = q - vec3(0., 2.5, 0.); float t = clamp(s.y / 1.7, 0., 1.); s.x -= .32 * t * t;
-  float stalk = length(vec2(length(s.xz), 0.)) - mix(.11, .085, t); stalk = max(stalk, max(-s.y, s.y - 1.7));
-  part = stalk < d ? 1. : 0.; return min(d, stalk);
-}
-
 // ---------- 3 the key (KEY, shared with the cover) ----------
 vec3 ofKey(vec3 p) { vec3 q = p - vec3(.2, .21, 0.); q.xz *= rot(-.62); return q; }
-float key(vec3 p) { return keyShape(ofKey(p)); }
+float key(vec3 p) { // a stouter casting than the cover's, its wards filed out again: it has to read at 70 pixels
+  vec3 q = ofKey(p), w = q - vec3(2.3, 0., -.55); float d = keyShape(q) - .06;
+  d = smax(d, -sdBox(w - vec3(-.14, 0., -.3), vec3(.075, .5, .42)), .03);
+  return smax(d, -sdBox(w - vec3(.2, 0., -.5), vec3(.085, .5, .3)), .03);
+}
 
 // ---------- 4 the emerald: step cut, 14 x 10 mm ----------
 vec3 ofGem(vec3 p) { vec3 q = p - vec3(0., .36, 0.); q.yz *= rot(.32); q.xz *= rot(-.35); return q; }
@@ -187,7 +182,7 @@ vec2 map(vec3 p) {
   int what = int(P[0] + .5); float part;
   if (what == 0) return vec2(die(p), 1.);
   if (what == 1) { vec2 r = piece(ROOK, p); return vec2(r.x, r.y + 14.); }
-  if (what == 2) { float d = apple(p, part); return vec2(d, 3. + part); }
+  if (what == 2) return appleMap(p) + vec2(0., 2.);
   if (what == 3) return vec2(key(p), 5.);
   if (what == 4) return vec2(gem(p), 6.);
   if (what == 5) { vec2 o = vec2(frame(p), 7.); o = U(o, vec2(glassAt(p), 8.)); return U(o, vec2(sand(p), 9.)); }
@@ -203,21 +198,13 @@ float ink(vec2 mm) { // the printing on the dial, mm from its middle, y down as 
 
 void surface(int id, vec3 p, vec3 rd, inout vec3 n, inout Mat m) {
   if (id == 1) { // bone, inked pips
-    vec3 q = ofDie(p); int v; vec3 u = face(q, v); m = ivory(q * 1.3 + 4.); m.sss = 0.; m.col *= vec3(1.02, .97, .88); m.coat = .6; m.coatRough = .12;
+    vec3 q = ofDie(p); int v; vec3 u = face(q, v); m = ivory(q * 1.3 + 4.); m.sss = 0.; m.col *= vec3(1.2, 1.16, 1.08); m.coat = .6; m.coatRough = .12;
     if (pips(u.xy, v) < .145 && u.z > SIDE - .1) { m = plain(hex(0x120D0A), .4); m.sss = 0.; m.coat = .4; }
     m.col *= 1. - .3 * cavity(p, n, .05); return;
   }
   if (id == 15) { n = smoothed(p, .02); m = pieceWood(p, 1., 3.); m.col *= grooves(p, n); return; }
   if (id == 16) { m = baize(p); return; }
-  if (id == 3) { // apple skin: red streaks down from the stalk, a little yellow in the hollow, pale dots
-    vec3 q = p - vec3(0., 3.4, 0.); float a = atan(q.z, q.x), y = q.y / 3.4;
-    float streak = fbm(vec3(a * 9., y * 1.2, 0.), 4), blush = fbm(q * .45 + 3., 3), dots = smoothstep(.82, .9, noise(q * 9.));
-    vec3 red = mix(vec3(.30, .018, .02), vec3(.16, .01, .016), smoothstep(-.3, .5, streak + .4 * blush));
-    vec3 c = mix(red, vec3(.55, .32, .05), smoothstep(.86, .99, y) * .6 + smoothstep(-.6, -.98, y) * .3);
-    c = mix(c, vec3(.62, .45, .2), dots * .55);
-    m = plain(c, .42 + .1 * blush); m.coat = .55; m.coatRough = .2 + .06 * blush; m.spec = .5; return;
-  }
-  if (id == 4) { m = plain(vec3(.12, .075, .035) * (1. + .3 * noise(p * 30.)), .7); return; }
+  if (id == 3 || id == 4) { m = appleSkin(p, n, float(id - 2)); return; }
   if (id == 5) { vec3 q = ofKey(p); m = brass(q * 2.); m.col *= vec3(.95, .85, .7) * (1. - .55 * cavity(p, n, .08)); m.rough += .1 * fbm(q * 3., 3) + .25 * cavity(p, n, .08); return; }
   if (id == 6) { m = plain(vec3(.07, .62, .27), 0.); m.trans = 1.; m.ior = 1.58; return; }
   if (id == 7) { vec3 q = p; m = wood(vec3(q.y < 4. ? q.x + 3. : q.z + 7., q.y * .3, q.z * .3 + q.x * .2), hex(0x6A452C), hex(0x3B2416), 2.4, .8, .6); m.col *= grooves(p, n); return; }
@@ -236,7 +223,7 @@ void surface(int id, vec3 p, vec3 rd, inout vec3 n, inout Mat m) {
 }
 float relief(int id, vec3 p) {
   if (id == 9) return .006 * noise(p * 60.);
-  if (id == 3) return .002 * noise(p * 14.);
+  if (id == 3 || id == 4) return appleGrain(p, float(id - 2));
   return 0.;
 }`,
   defaults: {
@@ -248,7 +235,7 @@ float relief(int id, vec3 p) {
     ],
     env: [[0.16, 0.15, 0.14], [0.08, 0.075, 0.07], [0.03, 0.026, 0.022]],
     ground: { mode: 'shadow', y: 0 }, bounces: 10, clean: 2, cleanPower: 0.35, spp: 300, bake: 0,
-    film: { shadow: 0.6, exposure: 1.1, contrast: 0.1 },
+    film: { shadow: 0.6, exposure: 1.38, contrast: 0.1 },
   },
   images: [{
     file: 'img/memory/esyalar.webp', shrink: 0.5, quality: 0.88, frames: 8, cols: 4,

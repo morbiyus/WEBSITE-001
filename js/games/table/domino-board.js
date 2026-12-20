@@ -27,27 +27,29 @@ export const VARIANT_NAMES = { 101: '101', telefon: 'Telefon' };
 const motionOK = () => typeof Element.prototype.animate === 'function'
   && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+export const RULES = {
+  101: [
+    'Hər oyunçuya 7 daş paylanır, qalan 14 daş üzüaşağı bazarda qalır.',
+    'İlk raundu ən kiçik cüt daş açır: 1-1, yoxdursa 2-2 … 6-6, sonra 0-0. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
+    'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
+    'Daşlarını birinci bitirən qazanır; uduzan əlində qalan xalları özünə yazır (tək 0-0 = 25). Oyun bağlansa, xalı çox olan uduzur.',
+    'İlk yazılış ən azı 13 xal olmalıdır: ondan az xal hələ yazılmır.',
+    '101 xala çatan oyunu uduzur.',
+  ],
+  telefon: [
+    'Hər oyunçuya 7 daş paylanır, qalan 14 daş üzüaşağı bazarda qalır.',
+    'İlk raundu 0-0 olan başlayır; yoxdursa 6-6, 5-5 və s. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
+    'Masaya düşən ilk cüt daş "ev"dir. Evin hər iki yanı bağlandıqdan sonra o, yuxarı və aşağı da açılır: oyun dörd tərəfə gedir.',
+    'Gedişdən sonra açıq ucların cəmi 5-ə bölünürsə (5, 10, 15…), həmin cəm xal kimi yazılır. Ucdakı cüt daş iki dəfə sayılır.',
+    'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
+    'Daşlarını birinci bitirən rəqibin əlindəki xalları 5-ə qədər aşağı yuvarlaqlaşdırıb yazır (tək 0-0 = 10). Oyun bağlansa, xalı az olan qazanır.',
+    '365 xala birinci çatan qalibdir.',
+  ],
+};
+
 /** The rules of each set, shown before and during the game. */
 export function rulesFor(variant) {
-  const items = variant === 'telefon'
-    ? [
-      'Hər oyunçuya 7 daş paylanır, qalan 14 daş üzüaşağı bazarda qalır.',
-      'İlk raundu 0-0 olan başlayır; yoxdursa 6-6, 5-5 və s. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
-      'Masaya düşən ilk cüt daş "ev"dir. Evin hər iki yanı bağlandıqdan sonra o, yuxarı və aşağı da açılır: oyun dörd tərəfə gedir.',
-      'Gedişdən sonra açıq ucların cəmi 5-ə bölünürsə (5, 10, 15…), həmin cəm xal kimi yazılır. Ucdakı cüt daş iki dəfə sayılır.',
-      'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
-      'Daşlarını birinci bitirən rəqibin əlindəki xalları 5-ə qədər aşağı yuvarlaqlaşdırıb yazır (tək 0-0 = 10). Oyun bağlansa, xalı az olan qazanır.',
-      '365 xala birinci çatan qalibdir.',
-    ]
-    : [
-      'Hər oyunçuya 7 daş paylanır, qalan 14 daş üzüaşağı bazarda qalır.',
-      'İlk raundu ən kiçik cüt daş açır: 1-1, yoxdursa 2-2 … 6-6, sonra 0-0. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
-      'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
-      'Daşlarını birinci bitirən qazanır; uduzan əlində qalan xalları özünə yazır (tək 0-0 = 25). Oyun bağlansa, xalı çox olan uduzur.',
-      'İlk yazılış ən azı 13 xal olmalıdır: ondan az xal hələ yazılmır.',
-      '101 xala çatan oyunu uduzur.',
-    ];
-  return h('ol', { class: 'rules-list' }, items.map((t) => h('li', null, t)));
+  return h('ol', { class: 'rules-list' }, RULES[variant === 'telefon' ? 'telefon' : '101'].map((t) => h('li', null, t)));
 }
 
 export function createDominoBoard({ onMove }) {

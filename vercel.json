@@ -35,6 +35,18 @@
       "use": "@vercel/static"
     },
     {
+      "src": "pages/*.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "sitemap.xml",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "robots.txt",
+      "use": "@vercel/static"
+    },
+    {
       "src": "api/auth/register.js",
       "use": "@vercel/node"
     },
@@ -140,6 +152,18 @@
     {
       "src": "/api/uc",
       "dest": "/api/uc.js"
+    },
+    {
+      "src": "/nerd-oyna",
+      "dest": "/pages/nerd-oyna.html"
+    },
+    {
+      "src": "/domino-oyna",
+      "dest": "/pages/domino-oyna.html"
+    },
+    {
+      "src": "/sahmat-oyna",
+      "dest": "/pages/sahmat-oyna.html"
     },
     {
       "src": "/(.*)",

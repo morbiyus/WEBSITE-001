@@ -2,11 +2,13 @@
 //
 // A tool bar, the lab on a canvas and a side panel with the vital signs, the
 // organs, the fractures and the event log. Mouse, touch and keyboard all
-// work. The loop stops when the game is left (or its page is gone).
+// work, and the pointer is turned into metres with the view the camera shows.
+// The loop stops when the game is left (or its page is gone).
 
 import { h, s as svg } from '../../lib/dom.js';
 import { createLab, SCENES, OBJECTS } from './lab.js';
 import { createRenderer } from './render.js';
+import { createCamera, toWorld } from './camera.js';
 import { focusKeepsKey } from './keys.js';
 
 const TOOLS = [
@@ -45,6 +47,7 @@ const BLOOD_KEY = 'vg_anatomy_blood'; // 'off' once a player turns blood off; on
 const TAP = { mouse: 6, touch: 12 };     // CSS px a press may move and still be a tap
 const SLOP = { mouse: 7, touch: 16 };    // CSS px of grace when picking things
 const ECG_RATE = 100;                    // samples per second of game time
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One heartbeat on the monitor, for a phase from 0 to 1. */
 function ecgWave(u) {
@@ -97,8 +100,10 @@ export function mountAnatomy(root) {
   let slow = false;
   let gore = readBlood();
   let gravity = 0;
+  let whole = false;  // the whole room in the picture, rather than the part round the figure
   let drag = null;
-  let pointer = null;
+  let pointer = null; // the mouse over the canvas, in CSS px
+  const camera = createCamera();
   const effects = [];
   const ui = { aim: null, swipe: null, throw: null, platform: null, hover: null };
 
@@ -106,7 +111,11 @@ export function mountAnatomy(root) {
 
   const canvas = h('canvas', { class: 'anatomy-canvas', role: 'img', 'aria-label': 'Anatomiya laboratoriyası: insan fiquru və alətlər' });
   const renderer = createRenderer(canvas);
-  const stage = h('div', { class: 'anatomy-stage' }, canvas);
+  const wholeBtn = h('button', {
+    type: 'button', class: 'anatomy-whole', 'aria-pressed': 'false', 'aria-label': 'Bütün otağı göstər', title: 'Bütün otaq (O)',
+    onClick: () => setWhole(!whole),
+  }, icon({ icon: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' }));
+  const stage = h('div', { class: 'anatomy-stage' }, canvas, wholeBtn);
   const hint = h('p', { class: 'anatomy-hint' });
 
   const toolButtons = new Map();
@@ -125,7 +134,7 @@ export function mountAnatomy(root) {
     SCENES.map((sc) => h('label', { class: 'segmented-option' },
       h('input', {
         type: 'radio', name: 'anatomy-scene', value: sc.id, checked: sc.id === sceneId,
-        onChange: () => { sceneId = sc.id; rebuild(); },
+        onChange: () => { sceneId = sc.id; rebuild({ overview: true }); },
       }),
       h('span', null, sc.name))));
 
@@ -201,6 +210,11 @@ export function mountAnatomy(root) {
     scanBtn.setAttribute('aria-pressed', String(on));
   }
 
+  function setWhole(on) {
+    whole = on;
+    wholeBtn.setAttribute('aria-pressed', String(on));
+  }
+
   /** Blood on or off: off clears what there is; the choice is kept for next time. */
   function setGore(on) {
     gore = on;
@@ -223,14 +237,15 @@ export function mountAnatomy(root) {
     updatePanel();
   }
 
-  /** Builds the lab afresh: a wide room on a wide screen, a narrow one on a phone. */
-  function rebuild() {
+  /** Builds the lab afresh: a wide room on a wide screen, a narrow one on a phone. A new room can be shown whole at first. */
+  function rebuild({ overview = false } = {}) {
     cancelDrag();
     sizeKey = main.clientWidth < 560 ? 'narrow' : 'wide';
     // Shaped to the space it has: on a short, wide screen the room grows wider.
     const aspect = Math.max(200, main.clientWidth - 2) / roomHeight();
     lab = createLab({ scene: sceneId, screen: sizeKey, aspect, gravity: GRAVITY[gravity].g });
     lab.blood.enabled = gore;
+    camera.start(lab, { overview: overview && !calm(), whole });
     effects.length = 0;
     logSig = '';
     fractureSig = null;
@@ -281,7 +296,7 @@ export function mountAnatomy(root) {
   function onResize() {
     if (!lab || !main.clientWidth) return;
     // Turning a phone changes the room's shape: start the room again.
-    if ((main.clientWidth < 560 ? 'narrow' : 'wide') !== sizeKey) rebuild();
+    if ((main.clientWidth < 560 ? 'narrow' : 'wide') !== sizeKey) rebuild({ overview: true });
     else fit();
   }
   // The column changes size with the window, and with its controls, which can grow after
@@ -292,12 +307,14 @@ export function mountAnatomy(root) {
 
   // ---------- pointer ----------
 
-  function toWorld(e) {
+  /** Where a pointer is on the canvas, in CSS px, and the point of the room it shows there. */
+  function onCanvas(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
-    return {
-      x: ((e.clientX - r.left) / r.width) * lab.world.width,
-      y: ((e.clientY - r.top) / r.height) * lab.world.height,
-    };
+    return { width: r.width, px: clientX - r.left, py: clientY - r.top };
+  }
+  function pointAt(clientX, clientY) {
+    const { width, px, py } = onCanvas(clientX, clientY);
+    return toWorld(camera.view, width, px, py);
   }
   const kind = (e) => (e.pointerType === 'touch' || e.pointerType === 'pen' ? 'touch' : 'mouse');
   const slopOf = (e) => SLOP[kind(e)] / renderer.scale();
@@ -311,7 +328,7 @@ export function mountAnatomy(root) {
   function onDown(e) {
     if (!lab || drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    const p = toWorld(e);
+    const p = pointAt(e.clientX, e.clientY);
     const slop = slopOf(e);
     const d = {
       id: e.pointerId, kind: kind(e), tool, slop,
@@ -346,14 +363,20 @@ export function mountAnatomy(root) {
 
   function onMove(e) {
     if (!lab) return;
-    const p = toWorld(e);
     if (drag && e.pointerId === drag.id) {
-      drag.x = p.x; drag.y = p.y; drag.cx = e.clientX; drag.cy = e.clientY;
-      if (drag.tool === 'grab') lab.world.moveGrab(p.x, p.y);
-      preview();
+      drag.cx = e.clientX; drag.cy = e.clientY;
+      carry();
     } else if (!drag && e.pointerType === 'mouse') {
-      pointer = { x: p.x, y: p.y, slop: slopOf(e) };
+      pointer = { cx: e.clientX, cy: e.clientY };
     }
+  }
+
+  /** Where the drag has got to in the room: the pointer may have moved, or the camera under it. */
+  function carry() {
+    const p = pointAt(drag.cx, drag.cy);
+    drag.x = p.x; drag.y = p.y;
+    if (drag.tool === 'grab') lab.world.moveGrab(p.x, p.y);
+    preview();
   }
 
   function onUp(e) {
@@ -453,7 +476,8 @@ export function mountAnatomy(root) {
   function hover() {
     ui.hover = null;
     if (!pointer || drag) return;
-    const { x, y, slop } = pointer;
+    const slop = SLOP.mouse / renderer.scale();
+    const { x, y } = pointAt(pointer.cx, pointer.cy);
     if (tool !== 'erase' && !OBJECTS[tool] && tool !== 'platform' && tool !== 'blast') {
       const part = lab.pickPart(x, y, slop);
       if (part) {
@@ -528,7 +552,7 @@ export function mountAnatomy(root) {
       cancelDrag();
       return;
     }
-    const action = { s: () => setSlow(!slow), g: () => setGravity(gravity + 1), a: () => setScan(!scan), q: () => setGore(!gore), h: healAll, r: () => rebuild() }[key];
+    const action = { s: () => setSlow(!slow), g: () => setGravity(gravity + 1), a: () => setScan(!scan), o: () => setWhole(!whole), q: () => setGore(!gore), h: healAll, r: () => rebuild() }[key];
     if (action) {
       action();
       e.preventDefault();
@@ -675,11 +699,16 @@ export function mountAnatomy(root) {
     const real = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (!lab) {
-      if (main.clientWidth > 0) rebuild();
+      if (main.clientWidth > 0) rebuild({ overview: true });
       if (!lab) return;
     }
     const dt = paused ? 0 : real * (slow ? SLOW : 1);
     if (dt > 0) lab.step(dt);
+    camera.update(real, lab, {
+      played: dt, tool, drag: Boolean(drag), whole, still: calm(), pixels: canvas.width,
+      hold: drag?.tool === 'grab' ? onCanvas(drag.cx, drag.cy) : null,
+    });
+    if (drag) carry();
     for (const e of effects) e.age += dt;
     for (let i = effects.length - 1; i >= 0; i--) if (effects[i].age >= effects[i].life) effects.splice(i, 1);
     const v = lab.anatomy.vitals();
@@ -687,7 +716,7 @@ export function mountAnatomy(root) {
     hover();
     const hud = [v.status.text, v.pulse > 0 ? `Nəbz ${v.pulse}` : 'Nəbz yoxdur', `SpO₂ ${v.oxygen}%`];
     const badges = [paused && 'Pauza', slow && 'Yavaş ×¼', gravity > 0 && `Cazibə: ${GRAVITY[gravity].name}`].filter(Boolean);
-    renderer.draw({ lab, scan, effects, ui, badges, hud, level: v.status.level });
+    renderer.draw({ lab, view: camera.view, scan, effects, ui, badges, hud, level: v.status.level });
     drawEcg(v.pulse);
     panelClock += real;
     if (panelClock >= 0.2) {

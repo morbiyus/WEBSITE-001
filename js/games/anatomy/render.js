@@ -8,7 +8,8 @@
 // in brass, concrete, a steel table, wooden platforms, a leather medicine
 // ball, a steel ball and a crate. The anatomy view turns the shell to smoked acrylic
 // over a teaching skeleton and painted organs tinted by their health. Until
-// the pictures have loaded the old flat drawing stands in.
+// the pictures have loaded the old flat drawing stands in. What part of the room
+// is drawn, and how close, is the camera's choice (camera.js).
 //
 // Blood, unless it is switched off: wounds are dark red and run down the
 // shell, drops fly and stain the room, and stains dry darker. With it off, a
@@ -16,6 +17,7 @@
 
 import { LAYERS, markPoint } from './lab.js';
 import { FLOOR } from './scenes.js';
+import { CLOSE, toScreen } from './camera.js';
 
 const C = {
   black: '#000000', onyx: '#0D0B09', onyx2: '#16130F', line: '#2B251D', line2: '#43392C',
@@ -26,10 +28,15 @@ const FONT = 'Archivo, system-ui, sans-serif';
 const TAU = Math.PI * 2;
 // Blood: fresh and wet, then dried; the dark of a wound.
 const BLOOD_FRESH = [98, 9, 14];
-const BLOOD_DRY = [50, 15, 12];
 const BLOOD_SHINE = [226, 186, 176];
 const WOUND = '#1C0405';
+// A stain darkens what it lies on, so that it is lit with it: what is left of the light, wet and dried.
+const STAIN_WET = [158, 24, 22];
+const STAIN_DRY = [104, 56, 46];
 const DRY_TIME = 40; // s for a stain to dry dark
+const DRY_STEPS = 8;
+const STAIN_SHAPES = 7;
+const STAIN_SIZES = [16, 32, 64, 128, 224]; // pixels along, and a quarter of it across
 const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 // Crash-test rings on the knees and elbows (flat drawing only).
 const RINGS = { thighL: 'kneeL', thighR: 'kneeR', upperArmL: 'elbowL', upperArmR: 'elbowR' };
@@ -76,6 +83,10 @@ const LX = -0.6;
 const LY = -0.8;
 const SHADE = 18; // pixels per metre of the wall shadows: few, so they come out soft
 const BACK = 0.07; // m of floor seen behind the line where things stand
+// How close the camera can be: the moving things' pictures are kept in each of these
+// sizes, the room in the first and the last, mixed on the way from one to the other.
+const LEVELS = [1, 1.36, CLOSE];
+const MIX = { from: 1.1, to: 1.4 };
 
 function loadPicture(name) {
   return new Promise((ok, fail) => {
@@ -170,11 +181,171 @@ function blot() {
   return c;
 }
 
+/**
+ * A blood stain n pixels long, ragged at the edge. A 'pool' lies on a floor; an
+ * 'edge' is what is seen of one from the side, with runs over the edge; 'left' and
+ * 'right' run down from that edge of a face. The 'shine' of a pool is its wet gleam.
+ */
+function stainPicture(kind, shape, n, dry) {
+  let seed = shape * 7919 + 101;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 5; i++) rnd();
+  const waves = [[2, 0.05], [3, 0.06], [5, 0.05], [7, 0.035], [11, 0.025], [17, 0.016]].map(([k, a]) => [k, a * (0.6 + 0.8 * rnd()), rnd() * TAU]);
+  const turn = Float32Array.from({ length: 256 }, (_, i) => waves.reduce((sum, [k, a, phase]) => sum + a * Math.cos((k * i * TAU) / 256 + phase), 0));
+  const wave = (at) => turn[Math.floor((at / TAU + 2) * 256) & 255];
+  const drops = Array.from({ length: 6 }, () => ({ a: rnd() * TAU, d: 0.8 + 0.14 * rnd(), r: 0.02 + 0.04 * rnd() }));
+  const runs = Array.from({ length: 4 }, () => ({ x: 1.5 * rnd() - 0.75, w: 0.02 + 0.03 * rnd(), l: 0.4 + 0.55 * rnd() }));
+  // How far inside the stain a point is, with x and y from -1 to 1.
+  const inside = {
+    pool(x, y) {
+      let d = 0.76 + wave(Math.atan2(y, x)) - Math.hypot(x, y);
+      for (const p of drops) d = Math.max(d, p.r - Math.hypot(x - Math.cos(p.a) * p.d, y - Math.sin(p.a) * p.d));
+      return d;
+    },
+    edge(x, y) {
+      const down = (y + 1) / 2;
+      let d = Math.sqrt(Math.max(0, 1 - x * x)) * (0.32 + 0.8 * wave(x * 2)) - down;
+      for (const p of runs) d = Math.max(d, p.w * (1.5 - down) - Math.hypot(x - p.x, Math.max(0, down - p.l) * 0.5));
+      return d;
+    },
+    left(x, y) {
+      const into = (x + 1) / 2;
+      const down = (y + 1) * 1.4 - 1; // from -1 to 1.8: the splash, then the run
+      const splash = Math.sqrt(Math.max(0, 1 - down * down)) * (0.5 + 0.8 * wave(down * 2)) - into;
+      return Math.max(splash, down > -0.3 ? 0.17 - 0.03 * down - Math.hypot(into - 0.24 - wave(down) * 0.3, Math.max(0, down - 1.55) * 2) : -1);
+    },
+  };
+  inside.right = (x, y) => inside.left(-x, y);
+  inside.shine = inside.pool;
+  const tall = kind === 'left' || kind === 'right';
+  const w = tall ? n / 4 : n;
+  const h = tall ? n : n / 4;
+  const c = canvasOf(w, h);
+  const g = c.getContext('2d');
+  const data = g.createImageData(w, h);
+  const soft = Math.max(0.04, 5 / n);
+  const colour = mix(STAIN_WET, STAIN_DRY, dry);
+  for (let j = 0, i = 0; j < h; j++) {
+    for (let k = 0; k < w; k++, i += 4) {
+      const x = ((k + 0.5) / w) * 2 - 1;
+      const y = ((j + 0.5) / h) * 2 - 1;
+      const d = inside[kind](x, y);
+      if (d <= 0) continue;
+      const cloud = 0.5 + 0.5 * Math.sin(x * 5 + waves[0][2]) * Math.sin(y * 4 + waves[1][2] + x * 2);
+      if (kind === 'shine') {
+        const at = clamp((d - 0.07) / 0.06, 0, 1) * clamp((0.34 - d) / 0.2, 0, 1) * clamp(-0.2 - y - 0.4 * x, 0, 1);
+        data.data.set([...BLOOD_SHINE, 255 * at * cloud], i);
+        continue;
+      }
+      // Thin blood dries in from its rim, which stays the darkest.
+      const rim = Math.exp(-((d / 0.07) ** 2)) * dry;
+      const tone = 1 - 0.34 * rim;
+      data.data.set([colour[0] * tone, colour[1] * tone, colour[2] * tone,
+        255 * clamp(d / soft, 0, 1) * (1 - 0.3 * dry * (1 - rim) * cloud)], i);
+    }
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+/** Takes a corner of a picture off in a curve: (x, y) is the corner, sx and sy point into the picture. */
+function roundOff(g, x, y, sx, sy, r) {
+  g.globalCompositeOperation = 'destination-out';
+  g.beginPath();
+  g.moveTo(x - sx, y - sy);
+  g.lineTo(x + sx * r, y - sy);
+  g.lineTo(x + sx * r, y);
+  g.quadraticCurveTo(x, y, x, y + sy * r);
+  g.lineTo(x - sx, y + sy * r);
+  g.closePath();
+  g.fill();
+}
+
+/** Shades a picture along a gradient, or wears it away ('destination-out'); `stops` are [where, how much]. */
+function shaded(g, gradient, stops, mode = 'source-atop') {
+  for (const [at, alpha] of stops) gradient.addColorStop(at, `rgba(20,12,6,${alpha})`);
+  g.globalCompositeOperation = mode;
+  g.fillStyle = gradient;
+  g.fillRect(-60, -60, 120, 120);
+}
+const collar = (y) => (g) => shaded(g, g.createLinearGradient(0, y + 0.3, 0, y - 1.7), [[0, 0], [0.15, 0.45], [0.5, 0.16], [1, 0]]);
+const sole = (x0, x1, y, r) => (g) => { roundOff(g, x0, y, 1, 1, r); roundOff(g, x1, y, -1, 1, r); };
+
+// Where a joint opens wide the ends of the parts show, and were cut off straight. Each
+// is finished once as it loads, in cm of its picture, y up: 'form' changes its outline
+// (shell and acrylic), 'shade' darkens the shell where the next part lies over it.
+const JOINTS = {
+  neck: {
+    form(g) {
+      roundOff(g, -4.5, -9.7, 1, -1, 1.2);
+      roundOff(g, 5.45, -8.75, -1, -1, 1.3);
+      shaded(g, g.createLinearGradient(0, -18.6, 0, -22.4), [[0, 0], [1, 1]], 'destination-out'); // it runs out into the chest
+    },
+    shade: (g) => shaded(g, g.createLinearGradient(0, -9, 0.2, -11.2), [[0, 0], [0.15, 0.45], [0.5, 0.16], [1, 0]]),
+  },
+  chest: {
+    shade: (g) => shaded(g, g.createRadialGradient(0, -0.5, 4, 0, -0.5, 8.5), [[0, 0.4], [1, 0]]),
+  },
+  abdomen: {
+    form(g, img, cell) {
+      // The closed end of the trunk: its last cone gives way to what lies above it, and to a round outline.
+      g.globalCompositeOperation = 'source-atop';
+      g.save();
+      g.scale(1, -1);
+      g.drawImage(img, cell.x, cell.y + (12.5 + 32.2) * cell.ppc, cell.w, 2.5 * cell.ppc, -15, 32.2, 30, 7);
+      g.restore();
+      g.globalCompositeOperation = 'destination-out';
+      g.beginPath();
+      g.rect(-15, -40, 30, 5.4);
+      g.moveTo(-12.8, -34.6);
+      g.ellipse(-4.3, -34.6, 8.5, 3.9, 0, Math.PI, 0, false);
+      g.closePath();
+      g.fill('evenodd');
+    },
+    shade(g) {
+      shaded(g, g.createLinearGradient(0, -30, 0, -38.5), [[0, 0], [0.5, 0.1], [1, 0.42]]);
+      shaded(g, g.createRadialGradient(0, -25, 5.5, 0, -25, 10.5), [[0, 0.42], [1, 0]]);
+      shaded(g, g.createRadialGradient(0, 0, 11.2, 0, 0, 14.2), [[0, 0.42], [0.35, 0.16], [1, 0]]);
+    },
+  },
+  upperArm: { form: sole(-3.6, 3.7, -27.6, 1.5), shade: collar(1.25) },
+  forearm: { shade: collar(-1.25) },
+  thigh: { form: sole(-5, 6, -41.6, 2.4), shade: collar(1) },
+  shin: { form: sole(-2.75, 2.9, -41.4, 1.1), shade: collar(-1.25) },
+};
+
+/** A part's sheet with the ends of its shell and its acrylic finished, in all four lights. */
+function finished(name, img) {
+  const joint = JOINTS[name];
+  if (!joint) return img;
+  const { box, rows = ROWS } = SPRITES[name];
+  const c = canvasOf(img.width, img.height);
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const w = img.width / 4;
+  const h = img.height / rows.length;
+  const ppc = w / (box[1] - box[0]);
+  rows.forEach((row, j) => {
+    if (row === 'bones') return;
+    for (let i = 0; i < 4; i++) {
+      g.save();
+      g.beginPath();
+      g.rect(i * w, j * h, w, h);
+      g.clip();
+      g.setTransform(ppc, 0, 0, -ppc, i * w - box[0] * ppc, j * h + box[3] * ppc);
+      joint.form?.(g, img, { x: i * w, y: j * h, w, ppc });
+      if (row === 'shell') joint.shade?.(g);
+      g.restore();
+    }
+  });
+  return c;
+}
+
 /** Loads every picture; resolves with what the drawing needs, or with null if one is missing. */
 async function loadArt() {
   const names = [...Object.keys(SPRITES), ...ROOM];
   const pics = await Promise.all(names.map(loadPicture));
-  const get = Object.fromEntries(names.map((n, i) => [n, pics[i]]));
+  const get = Object.fromEntries(names.map((n, i) => [n, finished(n, pics[i])]));
   return {
     ...get,
     tex: {
@@ -202,7 +373,9 @@ function sized(art, s) {
     };
   }
   return {
+    s,
     parts,
+    tinted: new Map(), // the organs by their health
     organs: shrunk(art.organs, 4, ORGANS.length, k(art.organs.width / 4, ORGAN_CELL)),
     balls: shrunk(art.balls, 4, 1, k(art.balls.height, BALL_CELL)),
     crate: shrunk(art.crate, 1, 1, k(art.crate.width, CRATE)),
@@ -226,15 +399,20 @@ function lights(f) {
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let dpr = 1;
-  let s = 1;   // device pixels per metre
+  let base = 1; // device pixels per metre with the whole room in the picture
+  let s = 1;   // and in this view
   let u = 1;   // one CSS pixel, in metres
-  let backdrop = null;
-  let backdropKey = '';
+  let ox = 0;  // where the room's corner lies, in device pixels
+  let oy = 0;
+  let room = null; // the room painted from afar and from close by
+  let roomKey = '';
   const spins = new WeakMap();
+  const stains = new Map();   // the stains' pictures
+  const lies = new WeakMap(); // which of them each stain has, and how near the wall it lies
+  let soil = null;            // all the stains in this view, laid over it at once
   let art = null;
-  let pics = null; // the moving things' pictures at this scale
-  let boards = null; // and the platforms' fills
-  const tinted = new Map();
+  let sizes = null; // the moving things' pictures and the platforms' fills at each level
+  let pics = null;  // and those for this view
   const seen = new WeakSet();
   let puffs = [];
   let shade = null;
@@ -242,33 +420,47 @@ export function createRenderer(canvas) {
 
   loadArt().then((a) => {
     art = a;
-    pics = null;
-    backdrop = null;
+    sizes = null;
+    room = null;
   }).catch(() => {}); // a picture is missing: the flat drawing stays
 
   function resize(cssWidth, cssHeight, ratio, world) {
     dpr = ratio;
     canvas.width = Math.max(1, Math.round(cssWidth * ratio));
     canvas.height = Math.max(1, Math.round(cssHeight * ratio));
-    s = canvas.width / world.width;
-    u = dpr / s;
+    base = canvas.width / world.width;
     shade = null;
+    sizes = null;
     pics = null;
+    look({ x: 0, y: 0, w: world.width });
   }
+
+  /** Points the drawing at a view of the room. */
+  function look(view) {
+    s = canvas.width / view.w;
+    u = dpr / s;
+    ox = -view.x * s;
+    oy = -view.y * s;
+  }
+
+  /** From here on, draw in the room's metres. */
+  const inMetres = () => ctx.setTransform(s, 0, 0, s, ox, oy);
 
   /** The scale the canvas is shown at, in CSS pixels per metre. */
   const scale = () => s / dpr;
 
-  function draw({ lab, scan, effects, ui, badges = [], hud = [], level = 0 }) {
+  function draw({ lab, view, scan, effects, ui, badges = [], hud = [], level = 0 }) {
     const { world, body, anatomy } = lab;
-    if (art && !pics) {
-      pics = sized(art, s);
-      boards = { wood: fill(ctx, pics.wood, pics.wood.width / 2), steel: fill(ctx, pics.steel, pics.steel.width / 2) };
-      tinted.clear();
+    if (art && !sizes) {
+      sizes = LEVELS.map((k) => {
+        const set = sized(art, base * k);
+        return { ...set, boards: { wood: fill(ctx, set.wood, set.wood.width / 2), steel: fill(ctx, set.steel, set.steel.width / 2) } };
+      });
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    drawBackdrop(world);
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    drawBackdrop(world, view);
+    look(view);
+    pics = sizes && (sizes.find((set) => set.s >= s * 0.98) || sizes[sizes.length - 1]);
+    inMetres();
     ctx.lineJoin = 'round';
     const gore = lab.blood.enabled;
     if (art) {
@@ -277,21 +469,21 @@ export function createRenderer(canvas) {
     } else {
       drawRects(world);
     }
-    if (gore) drawStains(world, lab.blood, false);
+    if (gore) drawStains(world, lab.blood, view);
     if (art) drawContacts(world, body);
     drawObjects(world, body);
     if (art) drawMannequin(body, anatomy, scan, ui.hover?.part || null, gore);
     else drawFigure(body, anatomy, scan, ui.hover?.part || null, gore);
-    if (gore) {
-      drawStains(world, lab.blood, true); // pools spread out in front of what lies in them
-      drawDrops(lab.blood);
-    }
+    if (gore) drawDrops(lab.blood);
     drawEffects(effects, anatomy.now());
     drawUi(world, ui);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     const hudRight = drawHud(hud, level);
     drawBadges(badges, hudRight);
-    if (ui.hover?.label) drawLabel(ui.hover.label, ui.hover.x * s, ui.hover.y * s);
+    if (ui.hover?.label) {
+      const at = toScreen(view, canvas.width, ui.hover.x, ui.hover.y);
+      drawLabel(ui.hover.label, at.x, at.y);
+    }
   }
 
   /** A picture as a fill in metres, `ppm` of its pixels to the metre; flat (below 1) presses it down, as a floor is seen. */
@@ -306,23 +498,34 @@ export function createRenderer(canvas) {
   /** The fixed parts of the room, so that the backdrop is painted again when the scene changes. */
   const solids = (world) => world.rects.filter((r) => !r.data.user);
 
-  function drawBackdrop(world) {
+  function drawBackdrop(world, view) {
     let key = `${canvas.width}x${canvas.height}/${world.width}x${world.height}/${art ? 1 : 0}`;
     if (art) key += solids(world).map((r) => `/${r.x.toFixed(3)},${r.y.toFixed(3)},${r.w.toFixed(3)},${r.h.toFixed(3)}`).join('');
-    if (!backdrop || backdropKey !== key) {
-      backdropKey = key;
-      backdrop = canvasOf(canvas.width, canvas.height);
-      if (art) paintRoom(backdrop.getContext('2d'), world);
-      else paintBackdrop(backdrop.getContext('2d'), world);
+    if (!room || roomKey !== key) {
+      roomKey = key;
+      room = [LEVELS[0], CLOSE].map((k) => {
+        look({ x: 0, y: 0, w: world.width / k });
+        const img = canvasOf(world.width * s + 2, world.height * s + 2);
+        (art ? paintRoom : paintBackdrop)(img.getContext('2d'), world, img);
+        return { img, s };
+      });
     }
-    ctx.drawImage(backdrop, 0, 0);
+    look(view);
+    const close = clamp((world.width / view.w - MIX.from) / (MIX.to - MIX.from), 0, 1);
+    room.forEach(({ img, s: painted }, i) => {
+      if (close === 1 - i) return; // the other one covers it
+      ctx.setTransform(s / painted, 0, 0, s / painted, ox, oy);
+      ctx.globalAlpha = i ? close : 1;
+      ctx.drawImage(img, 0, 0);
+    });
+    ctx.globalAlpha = 1;
   }
 
   /** The room: a tiled wall in a pool of warm light, the ruler, and everything fixed, with its soft shadow. */
   function paintRoom(g, world) {
-    const W = world.width;
-    const H = world.height;
-    const floorY = H - FLOOR;
+    const W = world.width + 2 * u; // a little past the edges, which need not fall on whole pixels
+    const H = world.height + 2 * u;
+    const floorY = world.height - FLOOR;
     const foot = floorY - BACK;
     g.imageSmoothingQuality = 'high';
     g.setTransform(s, 0, 0, s, 0, 0);
@@ -416,7 +619,7 @@ export function createRenderer(canvas) {
   /** A black lacquered ruler on the wall, from the floor up, its marks inlaid in brass; every metre numbered. */
   function paintRuler(g, floorY) {
     const x = 0.06;
-    const w = Math.max(0.09, 26 * u);
+    const w = 0.2;
     g.fillStyle = 'rgba(0,0,0,0.4)'; // its shadow, a step off the wall
     g.fillRect(x + w, 0, Math.max(1.5 * u, 0.012), floorY);
     g.save();
@@ -439,15 +642,15 @@ export function createRenderer(canvas) {
       g.fillStyle = metre ? '#D9BC72' : 'rgba(201,166,92,0.8)';
       g.fillRect(x + w * (1 - len), y - line / 2, w * len, metre ? line * 1.6 : line);
     }
-    // The numbers, in device pixels so that they stay sharp and readable on a phone.
+    // The numbers, in device pixels so that they stay sharp.
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const size = Math.max(0.05 * s, 12 * dpr);
+    const size = 0.11 * s;
     g.font = `700 ${size}px ${FONT}`;
     g.textBaseline = 'top';
     for (let m = 1; floorY - m > 0; m++) {
-      const y = (floorY - m) * s + 4 * dpr;
-      if (y < 40 * dpr) break; // the readings sit up there
+      const y = (floorY - m + 0.03) * s;
+      if (floorY - m < 0.4) break; // the readings sit up there
       const tx = (x + w * 0.12) * s;
       g.fillStyle = '#E6CD8C';
       g.fillText(String(m), tx, y);
@@ -549,10 +752,10 @@ export function createRenderer(canvas) {
       if (!r.data.user) continue;
       ctx.save();
       ctx.translate(r.x, r.y);
-      ctx.fillStyle = boards.wood;
+      ctx.fillStyle = pics.boards.wood;
       ctx.fillRect(0, 0, r.w, r.h);
       const strip = Math.min(0.014, r.h * 0.18);
-      ctx.fillStyle = boards.steel;
+      ctx.fillStyle = pics.boards.steel;
       ctx.fillRect(0, 0, r.w, strip);
       ctx.fillRect(0, r.h - strip, r.w, strip);
       ctx.restore();
@@ -623,11 +826,11 @@ export function createRenderer(canvas) {
 
   // ---------- the room, flat (before the pictures load) ----------
 
-  function paintBackdrop(g, world) {
+  function paintBackdrop(g, world, img) {
     const W = world.width;
     const H = world.height;
     g.fillStyle = C.black;
-    g.fillRect(0, 0, backdrop.width, backdrop.height);
+    g.fillRect(0, 0, img.width, img.height);
     g.setTransform(s, 0, 0, s, 0, 0);
     // A half-metre grid, every metre a little brighter.
     const floorY = H - FLOOR;
@@ -680,58 +883,93 @@ export function createRenderer(canvas) {
 
   // ---------- blood ----------
 
+  function stainOf(kind, shape, across, dry) {
+    const n = STAIN_SIZES.find((size) => size >= across) || STAIN_SIZES[STAIN_SIZES.length - 1];
+    const step = Math.round(dry * DRY_STEPS);
+    const key = `${kind}/${shape}/${n}/${step}`;
+    if (!stains.has(key)) stains.set(key, stainPicture(kind, shape, n, step / DRY_STEPS));
+    return stains.get(key);
+  }
+
+  /** The face a stain is on: down to the next step, if there is one against it. */
+  function faceOf(world, st) {
+    const { x, y, w, h } = st.rect;
+    let foot = y + h;
+    for (const r of solids(world)) if (r !== st.rect && r.y > st.y && r.x < st.x + 0.02 && r.x + r.w > st.x - 0.02) foot = Math.min(foot, r.y);
+    return { x, y, w, h: foot - y };
+  }
+
+  /** A picture laid at x, y, w, h, only as far as the face it is on goes. */
+  function within(g, img, x, y, w, h, face) {
+    const x0 = Math.max(x, face.x);
+    const y0 = Math.max(y, face.y);
+    const x1 = Math.min(x + w, face.x + face.w);
+    const y1 = Math.min(y + h, face.y + face.h);
+    if (x1 <= x0 || y1 <= y0) return;
+    const kx = img.width / w;
+    const ky = img.height / h;
+    g.drawImage(img, (x0 - x) * kx, (y0 - y) * ky, (x1 - x0) * kx, (y1 - y0) * ky, x0, y0, x1 - x0, y1 - y0);
+  }
+
   /**
-   * Blood on the surfaces, seen edge on: a pool on a floor (`pools`), or else
-   * a splash and a run on a wall and a smear under a ledge.
+   * Blood on the surfaces. On the floor it lies flat, foreshortened like the
+   * floor itself; on anything else it is seen from the side: along the edge,
+   * with short runs over it, or running down a face. All of it is laid on one
+   * sheet first: to multiply each stain on its own would cost the frame. Only the
+   * part of the sheet that has stains on it is wiped and used.
    */
-  function drawStains(world, blood, pools) {
-    if (!blood.stains.length) return;
+  function drawStains(world, blood, view) {
     const live = new Set(world.rects);
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (const st of blood.stains) {
-      if ((st.side === 'top') !== pools) continue;
-      if (st.rect && !live.has(st.rect)) continue; // its platform is gone (the lab may be paused)
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    const seen = blood.stains.filter(({ rect, x, y, r }) => {
+      if (rect && !live.has(rect)) return false; // its platform is gone (the lab may be paused)
+      const about = [x - r - 5 * u, y - r - 5 * u, x + r + 5 * u, y + 1.8 * r + 0.09 + 5 * u];
+      if (about[0] > view.x + view.w || about[1] > view.y + view.h || about[2] < view.x || about[3] < view.y) return false;
+      x0 = Math.min(x0, about[0]);
+      y0 = Math.min(y0, about[1]);
+      x1 = Math.max(x1, about[2]);
+      y1 = Math.max(y1, about[3]);
+      return true;
+    });
+    if (!seen.length) return;
+    if (!soil || soil.width !== canvas.width || soil.height !== canvas.height) soil = canvasOf(canvas.width, canvas.height);
+    const g = soil.getContext('2d');
+    const left = clamp(Math.floor(x0 * s + ox), 0, soil.width);
+    const top = clamp(Math.floor(y0 * s + oy), 0, soil.height);
+    const part = [left, top, clamp(Math.ceil(x1 * s + ox), left + 1, soil.width + 1) - left, clamp(Math.ceil(y1 * s + oy), top + 1, soil.height + 1) - top];
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(...part);
+    g.setTransform(s, 0, 0, s, ox, oy);
+    for (const st of seen) {
+      let lie = lies.get(st);
+      if (!lie) {
+        const chance = Math.abs(Math.sin(st.born * 97 + st.x * 31 + st.y * 17)) * 1000;
+        lies.set(st, lie = { shape: Math.floor(chance) % STAIN_SHAPES, near: chance % 1, face: st.rect && faceOf(world, st) });
+      }
       const dry = clamp((blood.time - st.born) / DRY_TIME, 0, 1);
-      const colour = rgba(mix(BLOOD_FRESH, BLOOD_DRY, dry), 0.94);
-      const thick = Math.max(2.4 * u, Math.min(0.05, st.r * 0.28));
-      ctx.fillStyle = colour;
-      ctx.beginPath();
-      if (art && st.side === 'top' && st.rect?.data.look === 'floor') {
-        // Seen from a little above: each lies flat on the floor, some nearer than others.
-        const y = st.y + 0.02 + 0.05 * Math.abs(Math.sin(st.born * 97 + st.x * 31));
-        ctx.ellipse(st.x, y, st.r, thick / 2, 0, 0, TAU);
-        ctx.fill();
-        if (st.r > 0.05 && dry < 1) {
-          ctx.strokeStyle = rgba(BLOOD_SHINE, 0.3 * (1 - dry));
-          ctx.lineWidth = u;
-          ctx.beginPath();
-          ctx.ellipse(st.x, y, st.r * 0.78, thick * 0.32, 0, Math.PI * 1.1, Math.PI * 1.55);
-          ctx.stroke();
+      const { x, y, r } = st;
+      const picture = (kind) => stainOf(kind, lie.shape, 2 * r * s, clamp(dry + (lie.near - 0.5) / DRY_STEPS, 0, 1)); // not all at the same moment
+      if (st.side === 'top' && (!st.rect || st.rect.data.look === 'floor')) {
+        const deep = Math.max((r * 0.24) / (1 + 1.6 * r), 1.1 * u); // half of it, from the back to the front
+        const far = y + Math.max(0.01 + 0.075 * lie.near, deep - BACK * 0.6) - deep;
+        g.drawImage(picture('pool'), x - r, far, 2 * r, 2 * deep);
+        if (r > 0.05 && dry < 1) {
+          g.globalAlpha = 0.45 * (1 - dry);
+          g.drawImage(stainOf('shine', lie.shape, 2 * r * s, 0), x - r, far, 2 * r, 2 * deep);
+          g.globalAlpha = 1;
         }
         continue;
       }
-      if (st.side === 'top') ctx.ellipse(st.x, st.y, st.r, thick, 0, Math.PI, TAU);
-      else if (st.side === 'bottom') ctx.ellipse(st.x, st.y, st.r, thick, 0, 0, Math.PI);
-      else if (st.side === 'left') ctx.ellipse(st.x, st.y, thick, st.r, 0, Math.PI / 2, Math.PI * 1.5);
-      else ctx.ellipse(st.x, st.y, thick, st.r, 0, -Math.PI / 2, Math.PI / 2);
-      ctx.fill();
-      if (st.side === 'top' && st.r > 0.05 && dry < 1) {
-        // A wet shine along the top of a fresh pool, gone once it has dried.
-        ctx.strokeStyle = rgba(BLOOD_SHINE, 0.3 * (1 - dry));
-        ctx.lineWidth = u;
-        ctx.beginPath();
-        ctx.ellipse(st.x, st.y, st.r * 0.8, thick * 0.7, 0, Math.PI * 1.2, Math.PI * 1.6);
-        ctx.stroke();
-      }
-      if (st.side === 'left' || st.side === 'right') {
-        const x = st.x + (st.side === 'left' ? -0.35 : 0.35) * thick;
-        const end = Math.min(st.rect ? st.rect.y + st.rect.h : Infinity, st.y + st.r * 1.8);
-        ctx.strokeStyle = colour;
-        ctx.lineWidth = Math.max(1.2 * u, thick * 0.7);
-        ctx.beginPath(); ctx.moveTo(x, st.y); ctx.lineTo(x, end); ctx.stroke();
-      }
+      const thick = Math.max(2.4 * u, Math.min(0.05, r * 0.28));
+      if (st.side === 'top') within(g, picture('edge'), x - r, y - 0.8 * u, 2 * r, 1.9 * thick, { ...lie.face, y: y - u });
+      else if (st.side === 'bottom') g.drawImage(picture('edge'), x - r, y, 2 * r, thick);
+      else within(g, picture(st.side), st.side === 'left' ? x : x - 1.7 * thick, y - r, 1.7 * thick, 2.8 * r, lie.face);
     }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = art ? 'multiply' : 'source-over';
+    ctx.globalAlpha = art ? 1 : 0.5;
+    ctx.drawImage(soil, ...part, ...part);
     ctx.restore();
   }
 
@@ -778,7 +1016,7 @@ export function createRenderer(canvas) {
         const z = frame ? k : k * 0.985; // the colour a hair smaller than its shading, or its edge shows
         const c = Math.cos(angle) * z;
         const sn = Math.sin(angle) * z;
-        ctx.setTransform(c, sn, -sn, c, p.x * s, p.y * s);
+        ctx.setTransform(c, sn, -sn, c, p.x * s + ox, p.y * s + oy);
         ctx.globalCompositeOperation = mode;
         ctx.drawImage(pics.balls, frame * n, 0, n, n, -n / 2, -n / 2, n, n);
       };
@@ -826,11 +1064,11 @@ export function createRenderer(canvas) {
       const kx = (CRATE / Math.max(obj.w, 0.01)) * s / n;
       const ky = (CRATE / Math.max(obj.h, 0.01)) * s / n;
       ctx.save();
-      ctx.setTransform(ex[0] * kx, ex[1] * kx, ey[0] * ky, ey[1] * ky, cx * s, cy * s);
+      ctx.setTransform(ex[0] * kx, ex[1] * kx, ey[0] * ky, ey[1] * ky, cx * s + ox, cy * s + oy);
       ctx.drawImage(pics.crate, -n / 2, -n / 2);
       ctx.beginPath();
       ctx.rect(-n / 2, -n / 2, n, n);
-      ctx.setTransform(s, 0, 0, s, 0, 0);
+      inMetres();
       ctx.clip();
       const l = ctx.createLinearGradient(cx - 0.3, cy - 0.3, cx + 0.3, cy + 0.3);
       l.addColorStop(0, 'rgba(255,236,210,0.1)');
@@ -880,7 +1118,7 @@ export function createRenderer(canvas) {
     const mx = ((x1 - x0) * s) / spr.w;
     const my = ((y1 - y0) * k * s) / spr.h;
     ctx.setTransform(mx * f.fx, mx * f.fy, my * f.ax, my * f.ay,
-      s * (f.ox + f.fx * x0 - f.ax * y1 * k), s * (f.oy + f.fy * x0 - f.ay * y1 * k));
+      s * (f.ox + f.fx * x0 - f.ax * y1 * k) + ox, s * (f.oy + f.fy * x0 - f.ay * y1 * k) + oy);
   }
 
   function frameOf(img, spr, i) {
@@ -940,9 +1178,9 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  /** The eye again over the picture, never finer than can be seen: a dark iris, a shut lid, or a lid sunk over a dull eye. */
+  /** The eye again over the picture, never finer than can be seen: a dark iris, a shut lid, or a dull eye left open in a sunken socket. */
   function drawEye(f, look) {
-    ctx.setTransform(s * f.fx, s * f.fy, s * f.ax, s * f.ay, s * f.ox, s * f.oy); // x to the front, y down the face
+    ctx.setTransform(s * f.fx, s * f.fy, s * f.ax, s * f.ay, s * f.ox + ox, s * f.oy + oy); // x to the front, y down the face
     const x = 0.074;
     const y = -0.0125;
     if (look === 'shell') {
@@ -953,15 +1191,24 @@ export function createRenderer(canvas) {
     const w = Math.max(0.011, 2 * u);
     const lost = look === 'lost';
     if (lost) {
-      ctx.fillStyle = 'rgba(104,96,86,0.95)';
-      ctx.beginPath(); ctx.ellipse(x, y, w * 0.8, Math.max(0.007, 1.4 * u), 0, 0, Math.PI); ctx.fill();
+      const socket = ctx.createRadialGradient(x, y, 0, x, y, w * 2);
+      socket.addColorStop(0, 'rgba(38,26,18,0.75)');
+      socket.addColorStop(0.5, 'rgba(44,31,22,0.5)');
+      socket.addColorStop(1, 'rgba(60,44,32,0)');
+      ctx.fillStyle = socket;
+      ctx.beginPath(); ctx.arc(x, y, w * 2, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#A39A8A';
+      ctx.beginPath(); ctx.ellipse(x, y, w * 0.9, Math.max(0.0062, 1.15 * u), 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#6A635A';
+      ctx.beginPath(); ctx.ellipse(x + w * 0.2, y - w * 0.1, w * 0.36, w * 0.42, 0, 0, TAU); ctx.fill();
     }
-    ctx.strokeStyle = lost ? 'rgba(44,32,24,0.9)' : 'rgba(64,44,30,0.9)';
+    ctx.strokeStyle = lost ? 'rgba(58,42,30,0.95)' : 'rgba(64,44,30,0.9)';
     ctx.lineWidth = Math.max(0.0028, 0.8 * u);
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x - w, y - (lost ? 0 : 0.002));
-    ctx.quadraticCurveTo(x, y + (lost ? -0.2 : 0.55) * w, x + w * 0.8, y - (lost ? 0 : 0.001));
+    const lid = y - (lost ? 0.34 * w : 0.002);
+    ctx.moveTo(x - w, lid);
+    ctx.quadraticCurveTo(x, lid + (lost ? -0.42 : 0.75) * w, x + w * 0.85, lid);
     ctx.stroke();
     ctx.lineCap = 'butt';
   }
@@ -998,7 +1245,7 @@ export function createRenderer(canvas) {
     g.drawImage(spr.img, 0, 0, spr.w, spr.h, 0, 0, spr.w, spr.h);
     place(f, spr);
     ctx.drawImage(sheet, 0, 0, spr.w, spr.h, 0, 0, spr.w, spr.h);
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    inMetres();
   }
 
   /** The skeleton and the organs of a part, as they lie in the model. */
@@ -1006,7 +1253,7 @@ export function createRenderer(canvas) {
     const st = anatomy.partState(part.id);
     drawBones(body, part, f, st, far); // cut open on this side, so that the organs lie in front
     for (const def of part.organs) drawOrgan(body.organAt(part, def.id), f, def.id, st.organs[def.id], far);
-    ctx.setTransform(s, 0, 0, s, 0, 0);
+    inMetres();
     drawCracks(body, part, f, st);
   }
 
@@ -1024,13 +1271,13 @@ export function createRenderer(canvas) {
       lower.oy += f.ay * gap + f.fy * 0.006;
       for (const [side, end] of [[-1, f], [1, lower]]) {
         ctx.save();
-        ctx.setTransform(s, 0, 0, s, 0, 0);
+        inMetres();
         splinter(f, mx + (side > 0 ? f.ax * gap : 0), my + (side > 0 ? f.ay * gap : 0), side);
         ctx.clip();
         sprite(part, end, 'bones', far);
         ctx.restore();
       }
-      ctx.setTransform(s, 0, 0, s, 0, 0);
+      inMetres();
       redden(mx + f.ax * gap / 2, my + f.ay * gap / 2, Math.max(b.rad * 3.4, 0.042, 5 * u));
     }
   }
@@ -1106,7 +1353,7 @@ export function createRenderer(canvas) {
     const level = Math.round(clamp(health, 0, 1) * 10);
     const m = (ORGAN_CELL * s) / n;
     ctx.setTransform(m * f.fx, m * f.fy, m * f.ax, m * f.ay,
-      s * o.x - (m * (f.fx + f.ax) * n) / 2, s * o.y - (m * (f.fy + f.ay) * n) / 2);
+      s * o.x + ox - (m * (f.fx + f.ax) * n) / 2, s * o.y + oy - (m * (f.fy + f.ay) * n) / 2);
     ctx.globalAlpha = far ? 0.7 : 1;
     ctx.drawImage(organPicture(i, a, level, n), 0, 0);
     if (t > 0.02) {
@@ -1118,7 +1365,7 @@ export function createRenderer(canvas) {
 
   function organPicture(i, light, level, n) {
     const key = (i * 4 + light) * 11 + level;
-    let c = tinted.get(key);
+    let c = pics.tinted.get(key);
     if (!c) {
       c = canvasOf(n, n);
       const g = c.getContext('2d');
@@ -1128,7 +1375,7 @@ export function createRenderer(canvas) {
       g.fillRect(0, 0, n, n);
       g.globalCompositeOperation = 'destination-in';
       g.drawImage(pics.organs, light * n, i * n, n, n, 0, 0, n, n);
-      tinted.set(key, c);
+      pics.tinted.set(key, c);
     }
     return c;
   }
@@ -1617,14 +1864,15 @@ export function createRenderer(canvas) {
     return x;
   }
 
-  /** Pause, slow motion and gravity, top right; under the readings when there is no room. */
+  /** Pause, slow motion and gravity, top right beside the whole-room button; under the readings when there is no room. */
   function drawBadges(badges, hudRight) {
     if (!badges.length) return;
     ctx.font = `600 ${12 * dpr}px ${FONT}`;
     const widths = badges.map((text) => ctx.measureText(text).width + 16 * dpr);
     const total = widths.reduce((a, b) => a + b, 0) + 6 * dpr * (badges.length - 1);
-    const below = canvas.width - 10 * dpr - total < hudRight;
-    let x = below ? 10 * dpr : canvas.width - 10 * dpr - total;
+    const right = canvas.width - 56 * dpr;
+    const below = right - total < hudRight;
+    let x = below ? 10 * dpr : right - total;
     const y = below ? 40 * dpr : 10 * dpr;
     badges.forEach((text, i) => {
       pill(text, x, y, C.goldHi);

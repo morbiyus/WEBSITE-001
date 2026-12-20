@@ -34,15 +34,18 @@ const TYPES = {
   '.webp': 'image/webp',
   '.json': 'application/json',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
 };
 
 // Headers from the catch-all header route in vercel.json.
 const globalHeaders = (config.routes.find((r) => r.headers && r.src === '/(.*)') || {}).headers || {};
 const apiRoutes = config.routes.filter((r) => r.dest && r.dest.startsWith('/api/'));
+const pageRoutes = new Map(config.routes.filter((r) => r.dest && r.dest.startsWith('/pages/')).map((r) => [r.src, r.dest]));
 
 async function serveStatic(pathname, res) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
+  rel = pageRoutes.get(rel) || rel;
   const file = normalize(join(root, rel));
   if (!file.startsWith(root) || rel.includes('/.') || rel.startsWith('/api/') || rel.startsWith('/scripts/') || rel.startsWith('/tests/') || rel.startsWith('/supabase/')) {
     res.statusCode = 404;

@@ -147,6 +147,17 @@ node scripts/art3d/render.mjs chess --draft         # tez baxış üçün
 - `img/pubg/` yalnız kataloqun PUBG Mobile bölməsində və `#/uc` səhifəsində işlənir (`js/ui/battle.js`). Modellər real əşyaların ölçülərinə görə qurulub; oyunun rəsmi təsvirləri və loqoları işlədilmir.
 - `img/ronaldo/` ana səhifədəki azarkeş bölməsidir. Foto müəlliflik hüququ ilə qoruna bilər; tələb gəlsə, `js/views/home.js` faylından `ronaldoSection` çıxarılır.
 
+## Axtarışda görünən səhifələr
+
+Saytın bütün bölmələri `#/…` ünvanlıdır, ona görə axtarış sistemləri onları ayrıca səhifə kimi görmür. `pages/` qovluğundakı səhifələr (`/nerd-oyna`, `/domino-oyna`, `/sahmat-oyna`), `sitemap.xml` və `robots.txt` bunun üçündür. Onları əl ilə dəyişməyin, `scripts/pages/build.mjs` yazır; nərd və domino qaydaları birbaşa oyunun öz faylından götürülür:
+
+```bash
+node scripts/pages/build.mjs   # səhifələr, sitemap.xml, robots.txt
+node scripts/pages/og.mjs      # link paylaşanda görünən şəkil: img/og.jpg
+```
+
+Yeni səhifə əlavə edəndə `vercel.json` faylına route, `js/ui/layout.js` faylında alt menyuya link yazılmalıdır (`tests/pages.test.mjs` yoxlayır). Saytın ünvanı dəyişsə, `scripts/pages/build.mjs` faylında `SITE` və `index.html` yenilənir.
+
 ## Yerli işə salmaq
 
 Vercel CLI olmadan, TEST bazası ilə:
