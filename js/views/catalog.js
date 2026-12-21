@@ -8,8 +8,10 @@ import { loadProducts } from '../lib/catalog.js';
 import { tilt } from '../ui/tilt.js';
 import { productCard, emptyState, errorState, loading, pageHead } from '../ui/components.js';
 import { PLATFORMS, DEFAULT_PLATFORM, platformBySlug } from '../lib/platforms.js';
-import { ucCoin, ucShelf, UC_DESCRIPTION } from './uc.js';
-import { battleStage } from '../ui/battle.js';
+import { GAMES, topupShelf, TOPUP_DESCRIPTION } from './uc.js';
+
+/** The top-up game sold on a platform, if any. */
+const topupOf = (p) => Object.values(GAMES).find((g) => g.slug === p.slug) || null;
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -37,7 +39,8 @@ const GLYPHS = {
 };
 
 function glyph(p) {
-  if (p.slug === 'pubg-mobile') return ucCoin({ class: 'platform-glyph' });
+  const topup = topupOf(p);
+  if (topup) return topup.icon({ class: 'platform-glyph' });
   return (GLYPHS[p.glyph] || GLYPHS.coin)();
 }
 
@@ -141,14 +144,15 @@ export async function catalogView({ query, path }) {
     if (panelCleanup) panelCleanup();
     panelCleanup = null;
     const p = current;
-    if (p.slug === 'pubg-mobile') {
-      const shelf = ucShelf();
+    const topup = topupOf(p);
+    if (topup) {
+      const shelf = topupShelf(topup);
       panelCleanup = () => { shelf.cleanup(); };
       panel.replaceChildren(
-        battleStage(
-          h('h2', { id: 'platform-title', tabindex: '-1' }, 'PUBG Mobile UC'),
-          h('p', { class: 'lead' }, UC_DESCRIPTION),
-          h('a', { class: 'section-link', href: '#/uc' }, 'UC səhifəsi')),
+        topup.stage(
+          h('h2', { id: 'platform-title', tabindex: '-1' }, topup.title),
+          h('p', { class: 'lead' }, TOPUP_DESCRIPTION),
+          h('a', { class: 'section-link', href: topup.href }, `${topup.product} səhifəsi`)),
         shelf.node);
     } else if (p.slug === 'reqemsal') {
       panel.replaceChildren(panelHead(p, p.blurb), digitalBody());

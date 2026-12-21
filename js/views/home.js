@@ -2,17 +2,17 @@ import { h, eagle } from '../lib/dom.js';
 import { tilt } from '../ui/tilt.js';
 import { loadProducts } from '../lib/catalog.js';
 import { productCard, cover, emptyState, errorState, loading } from '../ui/components.js';
-import { ucCoin, UC_DESCRIPTION } from './uc.js';
+import { GAMES, TOPUP_DESCRIPTION } from './uc.js';
 
-/** PUBG Mobile UC: one wide band that leads to the UC page. */
-function ucSection() {
-  return h('section', { class: 'section container', 'aria-labelledby': 'uc-promo-title' },
-    h('a', { class: 'uc-promo', href: '#/uc' },
-      h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, ucCoin()),
+/** Top-ups: one wide band for each game, leading to its page. */
+function topupSection() {
+  return h('section', { class: 'section container topup-promos', 'aria-label': 'Oyun ID-si ilə yükləmə' },
+    Object.values(GAMES).map((g) => h('a', { class: 'uc-promo', href: g.href },
+      h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, g.icon()),
       h('span', { class: 'uc-promo-copy' },
-        h('h2', { id: 'uc-promo-title' }, 'PUBG Mobile UC'),
-        h('span', { class: 'uc-promo-text' }, UC_DESCRIPTION)),
-      h('span', { class: 'btn btn-primary uc-promo-cta' }, 'UC paketlərinə bax')));
+        h('h2', null, g.title),
+        h('span', { class: 'uc-promo-text' }, TOPUP_DESCRIPTION)),
+      h('span', { class: 'btn btn-primary uc-promo-cta' }, `${g.product} paketlərinə bax`))));
 }
 
 /** The eagle in 3D: stacked layers give it depth, the pointer turns it. */
@@ -35,7 +35,7 @@ function hero(cleanups) {
         h('h1', { id: 'hero-title', class: 'hero-title' },
           h('span', { class: 'hero-line' }, 'Oyunun lideri.'),
           h('span', { class: 'hero-line' }, 'Etibarın ünvanı.')),
-        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlar və PUBG Mobile UC bir ünvanda. Kart məlumatı istənmir.'),
+        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlar, PUBG Mobile UC və Delta Force Coin bir ünvanda. Kart məlumatı istənmir.'),
         h('div', { class: 'hero-actions' },
           h('a', { class: 'btn btn-primary btn-large', href: '#/katalog' }, 'Kataloqa bax'),
           h('a', { class: 'btn btn-ghost btn-large', href: '#/oyunlar' }, 'Pulsuz oyna'))),
@@ -130,7 +130,7 @@ export async function homeView() {
   const cleanups = [];
   const steps = stepsSection();
   const content = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()), steps);
-  const node = h('div', { class: 'page-home' }, hero(cleanups), ronaldoSection(), tableGamesSection(cleanups), ucSection(), content);
+  const node = h('div', { class: 'page-home' }, hero(cleanups), ronaldoSection(), tableGamesSection(cleanups), topupSection(), content);
 
   const fill = async () => {
     try {

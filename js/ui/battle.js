@@ -1,6 +1,6 @@
 // VAZEDGAME — the PUBG Mobile scenery: the stage with the PUBG Mobile cover,
 // the UC picture on the packages and the gear that turns in the visitor's hand.
-// Only the catalog's PUBG Mobile panel and the UC page use it.
+// Only js/views/uc.js uses it, for the PUBG Mobile half of GAMES.
 // The cover and the UC cards are the owner's pictures; the gear objects are
 // our own models (scripts/art3d/scenes/battle-*.mjs).
 
