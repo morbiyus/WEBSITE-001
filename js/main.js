@@ -14,7 +14,7 @@ import { orderView } from './views/order.js';
 import { adminView } from './views/admin.js';
 import { howItWorksView, privacyView } from './views/info.js';
 import { playView } from './views/play.js';
-import { ucView, resumeUcOrders } from './views/uc.js';
+import { ucView, deltaView, resumeTopupOrders } from './views/uc.js';
 import { notFoundView } from './views/notfound.js';
 
 route(/^\/$/, homeView);
@@ -30,6 +30,7 @@ route(/^\/admin$/, adminView);
 route(/^\/nece-isleyir$/, howItWorksView);
 route(/^\/mexfilik$/, privacyView);
 route(/^\/uc$/, ucView);
+route(/^\/delta$/, deltaView);
 route(null, () => notFoundView());
 
 playIntro();
@@ -39,4 +40,4 @@ mountHeader(document.getElementById('site-header'));
 mountFooter(document.getElementById('site-footer'));
 restoreSession();
 start();
-resumeUcOrders();
+resumeTopupOrders();

@@ -1,5 +1,5 @@
-// VAZEDGAME — the platforms of the catalog. PUBG Mobile is on sale; the rest
-// are announced so the shelf is ready when they open. To open one, set its
+// VAZEDGAME — the platforms of the catalog. PUBG Mobile and
+// Delta Force are on sale; the rest are announced so the shelf is ready when they open. To open one, set its
 // status to 'live' and give it a panel in js/views/catalog.js.
 //
 // glyph: the small drawing on the platform's tile (no game artwork):
@@ -8,6 +8,9 @@
 export const PLATFORMS = [
   {
     slug: 'pubg-mobile', name: 'PUBG Mobile', product: 'UC paketləri', glyph: 'coin', status: 'live',
+  },
+  {
+    slug: 'delta-force', name: 'Delta Force', product: 'Delta Coin paketləri', glyph: 'coin', status: 'live',
   },
   {
     slug: 'reqemsal', name: 'Rəqəmsal oyunlar', product: 'PC və konsol oyunları', glyph: 'disc', status: 'live',

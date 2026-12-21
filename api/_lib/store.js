@@ -14,6 +14,30 @@ export const AVAILABILITY = ['available', 'preorder', 'out_of_stock'];
 export const ORDER_STATUSES = ['pending', 'confirmed', 'completed', 'cancelled'];
 export const KINDS = ['browser', 'digital'];
 
+/**
+ * The games with ID top-ups. Each has its own tables and database functions
+ * (uc_* from migration 008, delta_* from 012) that take and return the same
+ * things, so one code path serves them all. `uc` in packages and items is the
+ * amount of the game's currency, `pubgId` the player's ID in the game.
+ */
+export const TOPUP_GAMES = {
+  'pubg-mobile': {
+    db: 'uc', idColumn: 'pubg_id', invalidId: 'INVALID_PUBG_ID',
+    name: 'PUBG Mobile', unit: 'UC', idLabel: 'PUBG Mobile ID', adminTab: 'uc',
+  },
+  'delta-force': {
+    db: 'delta', idColumn: 'player_id', invalidId: 'INVALID_DELTA_ID',
+    name: 'Delta Force', unit: 'Delta Coin', idLabel: 'Delta Force ID', adminTab: 'delta',
+  },
+};
+
+/** The game a request names; without a name it is PUBG Mobile. */
+export function topupGame(slug) {
+  if (slug === undefined || slug === null) return TOPUP_GAMES['pubg-mobile'];
+  if (typeof slug !== 'string' || !Object.hasOwn(TOPUP_GAMES, slug)) throw storeError('INVALID_REQUEST');
+  return TOPUP_GAMES[slug];
+}
+
 /** Fixed, user-facing messages for the codes the database functions raise. */
 export const STORE_ERRORS = {
   NOT_AUTHENTICATED: [401, 'Davam etmək üçün daxil olun.'],
@@ -43,6 +67,7 @@ export const STORE_ERRORS = {
   CLAIM_TOO_EARLY: [409, 'Rəqibə gediş üçün daha çox vaxt verilir.'],
   ONLINE_UNAVAILABLE: [503, 'Onlayn oyunlar müvəqqəti əlçatan deyil.'],
   INVALID_PUBG_ID: [400, 'PUBG Mobile ID yalnız rəqəmlərdən ibarət olmalıdır (5–20 rəqəm).'],
+  INVALID_DELTA_ID: [400, 'Delta Force ID yalnız rəqəmlərdən ibarət olmalıdır (5–20 rəqəm).'],
   INVALID_EMAIL: [400, 'E-poçt ünvanını düzgün yazın, məsələn: ad@gmail.com.'],
   INVALID_PHONE: [400, 'Mobil nömrəni düzgün yazın, məsələn: +994 50 123 45 67.'],
   INVALID_CART: [400, 'Səbət boşdur və ya düzgün deyil. Paketləri yenidən seçin.'],
@@ -155,7 +180,7 @@ const ucItems = (items) => (Array.isArray(items) ? items : []).map((i) => ({
   uc: toNumber(i && i.uc), qty: toNumber(i && i.qty), price: toNumber(i && i.price),
 }));
 
-/** A UC order as its customer sees it (no contact data: the browser already has it). */
+/** A top-up order as its customer sees it (no contact data: the browser already has it). */
 export function publicUcOrder(row) {
   return {
     id: row.id,
@@ -165,7 +190,7 @@ export function publicUcOrder(row) {
     totalUc: toNumber(row.total_uc),
     total: toNumber(row.total),
     currency: row.currency || 'AZN',
-    pubgId: row.pubg_id || '',
+    pubgId: row.pubg_id || row.player_id || '',
     adminNote: row.admin_note || '',
     cancelUntil: row.cancel_until,
     createdAt: row.created_at,
@@ -178,7 +203,7 @@ export function adminUcOrder(row) {
     id: row.id,
     orderNo: row.order_no,
     status: row.status,
-    pubgId: row.pubg_id,
+    pubgId: row.pubg_id || row.player_id || '',
     email: row.email,
     phone: row.phone,
     items: ucItems(row.items),

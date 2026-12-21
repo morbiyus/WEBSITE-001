@@ -1,4 +1,5 @@
-// VAZEDGAME — PUBG Mobile UC top-ups by player ID.
+// VAZEDGAME — top-ups by player ID: PUBG Mobile UC (#/uc) and Delta Force
+// Delta Coins (#/delta). Both pages are the same; GAMES holds what differs.
 // Packages and prices come from /api/uc. The cart and the orders placed
 // from this browser are kept by js/lib/cart.js. After "Təsdiq et" the
 // customer has 15 seconds to take the order back with the × and its
@@ -10,13 +11,34 @@ import { get, post } from '../lib/api.js';
 import { formatPrice } from '../lib/format.js';
 import { toast } from '../ui/toast.js';
 import { battleStage, packArt, ucIcon } from '../ui/battle.js';
+import { deltaIcon, deltaPackArt, deltaStage } from '../ui/delta.js';
 import { emptyState, errorState, loading } from '../ui/components.js';
-import {
-  getCart, onCartChange, qtyOf, setQty, addOne, removeLine, clearCart, cartTotals, MAX_PER_PACKAGE,
-  getOrders, saveOrder, updateOrder, forgetOrder,
-} from '../lib/cart.js';
+import { cartTotals, MAX_PER_PACKAGE, ucStore, deltaStore } from '../lib/cart.js';
 
-export const UC_DESCRIPTION = 'Şifrə istəmirik. Sifarişi satıcı özü yoxlayır və sizinlə əlaqə saxlayır. VAZEDGAME müstəqil satıcıdır.';
+export const TOPUP_DESCRIPTION = 'Şifrə istəmirik. Sifarişi satıcı özü yoxlayır və sizinlə əlaqə saxlayır. VAZEDGAME müstəqil satıcıdır.';
+
+/**
+ * slug: the game's name in /api/uc and in the catalog; store: its cart and orders;
+ * unit: the currency on packages; product: the currency in running text.
+ */
+export const GAMES = {
+  uc: {
+    slug: 'pubg-mobile', api: '/api/uc', href: '#/uc', store: ucStore,
+    title: 'PUBG Mobile UC', unit: 'UC', product: 'UC', productAcc: 'UC-ni',
+    idLabel: 'PUBG Mobile ID', idShort: 'PUBG ID', idError: 'INVALID_PUBG_ID', idExample: '5123456789',
+    idHint: 'Oyunda profilinizi açın: ID rəqəmləri adınızın altında yazılıb.',
+    done: 'UC PUBG Mobile hesabınıza yükləndi.',
+    stage: battleStage, icon: ucIcon, packArt,
+  },
+  delta: {
+    slug: 'delta-force', api: '/api/uc?game=delta-force', href: '#/delta', store: deltaStore,
+    title: 'Delta Force Coin', unit: 'Delta Coin', product: 'Delta Coin', productAcc: 'Delta Coin-ləri',
+    idLabel: 'Delta Force ID', idShort: 'Delta Force ID', idError: 'INVALID_DELTA_ID', idExample: 'Yalnız rəqəmlər',
+    idHint: 'Oyunda profilinizi açın və ID (UID) rəqəmlərini olduğu kimi köçürün.',
+    done: 'Delta Coin Delta Force hesabınıza yükləndi.',
+    stage: deltaStage, icon: deltaIcon, packArt: deltaPackArt,
+  },
+};
 
 const WINDOW_MS = 15000;
 // The server shows an order to the seller 3 s after its 15 s; ask a little later.
@@ -25,43 +47,36 @@ const GRACE_MS = 3500;
 const STATUS = {
   pending: ['Təsdiqi gözlənilir', 'Satıcı sizinlə e-poçt və ya telefonla əlaqə saxlayacaq.'],
   confirmed: ['Təsdiqləndi', 'Satıcı ödəniş və yükləmə üçün sizinlə əlaqə saxlayacaq.'],
-  completed: ['Tamamlandı', 'UC PUBG Mobile hesabınıza yükləndi.'],
+  completed: ['Tamamlandı', ''], // the text is the game's own: GAMES[...].done
   cancelled: ['Ləğv edildi', 'Satıcı bu sifarişi ləğv edib.'],
   withdrawn: ['İmtina etdiniz', 'Sifariş satıcıya göndərilmədi.'],
 };
 
 const MESSAGES = {
-  pubg: 'PUBG Mobile ID yalnız rəqəmlərdən ibarət olmalıdır (5–20 rəqəm).',
   email: 'E-poçt ünvanını düzgün yazın, məsələn: ad@gmail.com.',
   phone: 'Mobil nömrəni düzgün yazın, məsələn: +994 50 123 45 67.',
 };
 
 const digits = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-const ucName = (uc) => `${digits(uc)} UC`;
+const packName = (g, uc) => `${digits(uc)} ${g.unit}`;
 const lineSum = (price, qty) => (Math.round(price * 100) * qty) / 100;
 const isLive = (o) => o.status === 'pending' && Date.now() < o.deadline;
 const ringOffset = (left) => (100 * (1 - Math.min(1, left / WINDOW_MS))).toFixed(2);
 const xLabel = (secs) => `Sifarişdən imtina et: ${secs} saniyə qalıb`;
 
-// ---------- the UC mark ----------
-
-/** The stack of UC cards (the owner's picture), as a small square icon. */
-export const ucCoin = ucIcon;
-
-
 // ---------- handing orders to the seller ----------
 
 const finalizing = new Set();
 
-function scheduleFinalize(o) {
+function scheduleFinalize(g, o) {
   if (o.finalized || o.status !== 'pending' || finalizing.has(o.id)) return;
   finalizing.add(o.id);
-  setTimeout(() => finalize(o.id, 0), Math.max(0, o.deadline + GRACE_MS - Date.now()));
+  setTimeout(() => finalize(g, o.id, 0), Math.max(0, o.deadline + GRACE_MS - Date.now()));
 }
 
 /** After the 15 s: e-mails the seller (once; the server decides). */
-async function finalize(id, attempt) {
-  const o = getOrders().find((x) => x.id === id);
+async function finalize(g, id, attempt) {
+  const o = g.store.getOrders().find((x) => x.id === id);
   if (!o || o.finalized || o.status !== 'pending') {
     finalizing.delete(id);
     return;
@@ -69,25 +84,25 @@ async function finalize(id, attempt) {
   let answered = false;
   let done = false;
   try {
-    const res = await post('/api/uc', { action: 'finalize', id: o.id, key: o.key });
+    const res = await post('/api/uc', { game: g.slug, action: 'finalize', id: o.id, key: o.key });
     answered = true;
     done = res.notified === true;
   } catch (err) {
     if (err.status === 404) answered = true;
   }
   if (done || (answered && attempt >= 2)) {
-    updateOrder(id, { finalized: true });
+    g.store.updateOrder(id, { finalized: true });
     finalizing.delete(id);
   } else if (attempt >= 2) {
     finalizing.delete(id); // no connection: the next visit tries again
   } else {
-    setTimeout(() => finalize(id, attempt + 1), 3000);
+    setTimeout(() => finalize(g, id, attempt + 1), 3000);
   }
 }
 
 /** At start-up: finishes orders whose 15 seconds ended while the page was closed. */
-export function resumeUcOrders() {
-  getOrders().forEach(scheduleFinalize);
+export function resumeTopupOrders() {
+  Object.values(GAMES).forEach((g) => g.store.getOrders().forEach((o) => scheduleFinalize(g, o)));
 }
 
 function toRecord(order, key) {
@@ -136,47 +151,47 @@ function rerender(box, build) {
 
 // ---------- packages and cart ----------
 
-function stepper(uc, qty, where) {
-  const name = ucName(uc);
+function stepper(g, uc, qty, where) {
+  const name = packName(g, uc);
   return h('div', { class: 'uc-stepper', role: 'group', 'aria-label': `${name}: say` },
     h('button', {
       type: 'button', class: 'uc-step', dataset: { fk: `${where}-minus-${uc}` },
       'aria-label': qty === 1 ? `${name} paketini səbətdən çıxar` : `${name}: bir ədəd azalt`,
-      onClick: () => setQty(uc, qty - 1),
+      onClick: () => g.store.setQty(uc, qty - 1),
     }, '−'),
     h('output', { class: 'uc-step-qty' }, String(qty)),
     h('button', {
       type: 'button', class: 'uc-step', dataset: { fk: `${where}-plus-${uc}` },
       'aria-label': `${name}: bir ədəd artır`, disabled: qty >= MAX_PER_PACKAGE,
-      onClick: () => setQty(uc, qty + 1),
+      onClick: () => g.store.setQty(uc, qty + 1),
     }, '+'));
 }
 
-function packCard(p) {
-  const qty = qtyOf(p.uc);
+function packCard(g, p) {
+  const qty = g.store.qtyOf(p.uc);
   const action = qty
-    ? stepper(p.uc, qty, 'pack')
+    ? stepper(g, p.uc, qty, 'pack')
     : h('button', {
       type: 'button', class: 'btn btn-primary btn-small btn-block', dataset: { fk: `add-${p.uc}` },
-      'aria-label': `${ucName(p.uc)}, ${formatPrice(p.price)}: səbətə əlavə et`,
-      onClick: () => addOne(p.uc),
+      'aria-label': `${packName(g, p.uc)}, ${formatPrice(p.price)}: səbətə əlavə et`,
+      onClick: () => g.store.addOne(p.uc),
     }, 'Səbətə əlavə et');
   return h('li', { class: ['uc-pack', qty ? 'is-in-cart' : null] },
-    packArt(p.uc),
-    h('h3', { class: 'uc-pack-amount' }, h('span', { class: 'uc-pack-num' }, digits(p.uc)), h('span', { class: 'uc-pack-unit' }, 'UC')),
+    g.packArt(),
+    h('h3', { class: ['uc-pack-amount', g.unit.includes(' ') ? 'is-long' : null] }, h('span', { class: 'uc-pack-num' }, digits(p.uc)), h('span', { class: 'uc-pack-unit' }, g.unit)),
     h('p', { class: 'uc-pack-price' }, formatPrice(p.price)),
     action);
 }
 
 const removeIcon = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, s('path', { d: 'M6 6l12 12M18 6L6 18' }));
 
-function cartPanel(packages, onCheckout) {
+function cartPanel(g, packages, onCheckout) {
   const title = h('h2', { id: 'uc-cart-title', class: 'uc-side-title', tabindex: '-1', dataset: { fk: 'cart-title' } }, 'Səbət');
   if (!packages) {
     return h('section', { class: 'uc-cart', 'aria-labelledby': 'uc-cart-title' }, h('div', { class: 'uc-cart-head' }, title), loading());
   }
   const price = new Map(packages.map((p) => [p.uc, p.price]));
-  const lines = getCart().filter((l) => price.has(l.uc));
+  const lines = g.store.getCart().filter((l) => price.has(l.uc));
   const { total, totalUc, count } = cartTotals(lines, packages);
   const head = h('div', { class: 'uc-cart-head' }, title, count ? h('span', { class: 'uc-cart-count' }, `${count} paket`) : null);
   if (!lines.length) {
@@ -187,26 +202,26 @@ function cartPanel(packages, onCheckout) {
     head,
     h('ul', { class: 'uc-lines' }, lines.map((l) => h('li', { class: 'uc-line' },
       h('div', { class: 'uc-line-name' },
-        h('span', { class: 'uc-line-uc' }, ucName(l.uc)),
+        h('span', { class: 'uc-line-uc' }, packName(g, l.uc)),
         h('span', { class: 'uc-line-unit' }, `${formatPrice(price.get(l.uc))} / ədəd`)),
       h('span', { class: 'uc-line-sum' }, formatPrice(lineSum(price.get(l.uc), l.qty))),
       h('button', {
         type: 'button', class: 'uc-remove', dataset: { fk: `rm-${l.uc}` },
-        'aria-label': `${ucName(l.uc)} paketini səbətdən sil`, title: 'Səbətdən sil',
-        onClick: () => removeLine(l.uc),
+        'aria-label': `${packName(g, l.uc)} paketini səbətdən sil`, title: 'Səbətdən sil',
+        onClick: () => g.store.removeLine(l.uc),
       }, removeIcon()),
-      stepper(l.uc, l.qty, 'cart')))),
+      stepper(g, l.uc, l.qty, 'cart')))),
     h('div', { class: 'uc-total' },
       h('span', { class: 'uc-total-label' }, 'Cəmi'),
       h('strong', { class: 'uc-total-price price', 'aria-live': 'polite' }, formatPrice(total)),
-      h('span', { class: 'uc-total-uc' }, `${digits(totalUc)} UC`)),
+      h('span', { class: 'uc-total-uc' }, packName(g, totalUc))),
     h('button', { type: 'button', class: 'btn btn-primary btn-large btn-block', dataset: { fk: 'checkout' }, onClick: onCheckout }, 'Sifarişi təsdiq et'),
     h('p', { class: 'uc-cart-note' }, 'Kart məlumatı istənmir. Təsdiqdən sonra satıcı sizinlə əlaqə saxlayıb ödənişi və yükləməni razılaşdıracaq.'));
 }
 
 /** On small screens the cart sits below the packages; this bar leads to it. */
-function cartBar(packages, cartBox) {
-  const { total, count } = cartTotals(getCart(), packages);
+function cartBar(g, packages, cartBox) {
+  const { total, count } = cartTotals(g.store.getCart(), packages);
   if (!count) return null;
   return h('div', { class: 'uc-cart-bar' },
     h('span', null, `Səbətdə ${count} paket: `, h('strong', null, formatPrice(total))),
@@ -239,29 +254,30 @@ function cancelControl(o, onWithdraw) {
   return h('div', { class: 'uc-x-wrap' }, btn, h('span', { class: 'uc-x-secs', 'aria-hidden': 'true' }, `${secs} san`));
 }
 
-function orderCard(o, { onWithdraw, notices }) {
+function orderCard(g, o, { onWithdraw, notices }) {
   const live = isLive(o);
   const [label, text] = live
     ? ['Təsdiqi gözlənilir', 'Fikrinizi dəyişsəniz, 15 saniyə ərzində × düyməsinə toxunun.']
     : (STATUS[o.status] || [o.status, '']);
+  const more = o.status === 'completed' ? g.done : text;
   const notice = notices.get(o.id);
   return h('article', { class: ['uc-order', live ? 'is-live' : null], tabindex: '-1', dataset: { fk: `order-${o.id}` } },
     h('div', { class: 'uc-order-body' },
       h('div', { class: 'uc-order-head' },
         h('strong', null, `Sifariş #${o.orderNo}`),
         h('span', { class: ['status', `status-${o.status}`] }, label)),
-      h('p', { class: 'uc-order-items' }, o.items.map((i) => (i.qty > 1 ? `${ucName(i.uc)} × ${i.qty}` : ucName(i.uc))).join(', ')),
-      h('p', { class: 'uc-order-meta' }, h('span', null, `PUBG ID: ${o.pubgId}`), h('span', { class: 'price' }, formatPrice(o.total))),
+      h('p', { class: 'uc-order-items' }, o.items.map((i) => (i.qty > 1 ? `${packName(g, i.uc)} × ${i.qty}` : packName(g, i.uc))).join(', ')),
+      h('p', { class: 'uc-order-meta' }, h('span', null, `${g.idShort}: ${o.pubgId}`), h('span', { class: 'price' }, formatPrice(o.total))),
       o.adminNote && !live ? h('p', { class: 'uc-order-note' }, `Satıcının qeydi: ${o.adminNote}`) : null,
-      h('p', { class: 'uc-order-text' }, text),
+      h('p', { class: 'uc-order-text' }, more),
       notice ? h('p', { class: 'uc-order-notice', role: 'status' }, notice) : null),
     live ? cancelControl(o, onWithdraw) : null);
 }
 
-function ordersPanel(list, opts) {
+function ordersPanel(g, list, opts) {
   return h('section', { class: 'uc-orders', 'aria-labelledby': 'uc-orders-title' },
     h('h2', { id: 'uc-orders-title', class: 'uc-side-title' }, 'Sifarişləriniz'),
-    h('ul', { class: 'uc-order-list' }, list.map((o) => h('li', null, orderCard(o, opts)))),
+    h('ul', { class: 'uc-order-list' }, list.map((o) => h('li', null, orderCard(g, o, opts)))),
     h('p', { class: 'uc-orders-note' }, 'Bu siyahı yalnız bu cihazda görünür.'));
 }
 
@@ -285,7 +301,7 @@ function field({ id, label, type = 'text', autocomplete, hint, attrs = {} }) {
   return { wrap, input, setError };
 }
 
-function checkoutDialog({ onPlaced, onCartRefused }) {
+function checkoutDialog(g, { onPlaced, onCartRefused }) {
   const inner = h('div', { class: 'uc-dialog-inner' });
   const el = h('dialog', { class: 'uc-dialog', 'aria-labelledby': 'uc-dialog-title' }, inner);
   const slot = h('div', { class: 'uc-dialog-order' });
@@ -307,10 +323,10 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
   }
 
   function formState({ count, totalUc, total }) {
-    const pubg = field({
-      id: 'uc-pubg', label: 'PUBG Mobile ID', autocomplete: 'off',
-      hint: 'Oyunda profilinizi açın: ID rəqəmləri adınızın altında yazılıb.',
-      attrs: { inputmode: 'numeric', maxlength: '24', placeholder: '5123456789', spellcheck: 'false' },
+    const player = field({
+      id: 'uc-player', label: g.idLabel, autocomplete: 'off',
+      hint: g.idHint,
+      attrs: { inputmode: 'numeric', maxlength: '24', placeholder: g.idExample, spellcheck: 'false' },
     });
     const email = field({
       id: 'uc-email', label: 'E-poçt ünvanı', type: 'email', autocomplete: 'email',
@@ -325,7 +341,7 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
     const formError = h('p', { class: 'form-error', role: 'alert' });
     const submit = h('button', { type: 'submit', class: 'btn btn-primary btn-large' }, 'Təsdiq et');
     const form = h('form', { class: 'uc-form', novalidate: true },
-      pubg.wrap, email.wrap, phone.wrap, formError,
+      player.wrap, email.wrap, phone.wrap, formError,
       h('div', { class: 'uc-dialog-actions' }, submit,
         h('button', { type: 'button', class: 'btn btn-ghost btn-large', onClick: () => el.close() }, 'Bağla')));
 
@@ -333,12 +349,12 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
       e.preventDefault();
       formError.textContent = '';
       const values = {
-        pubgId: pubg.input.value.replace(/\s/g, ''),
+        pubgId: player.input.value.replace(/\s/g, ''),
         email: email.input.value.trim(),
         phone: phone.input.value.trim(),
       };
       const errors = [];
-      if (!/^[0-9]{5,20}$/.test(values.pubgId)) errors.push([pubg, MESSAGES.pubg]);
+      if (!/^[0-9]{5,20}$/.test(values.pubgId)) errors.push([player, `${g.idLabel} yalnız rəqəmlərdən ibarət olmalıdır (5–20 rəqəm).`]);
       if (values.email.length < 6 || values.email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email)) errors.push([email, MESSAGES.email]);
       if (!/^\+?[0-9]{7,15}$/.test(values.phone.replace(/[\s().-]/g, ''))) errors.push([phone, MESSAGES.phone]);
       errors.forEach(([f, msg]) => f.setError(msg));
@@ -346,7 +362,7 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
         errors[0][0].input.focus();
         return;
       }
-      const items = getCart();
+      const items = g.store.getCart();
       if (!items.length) {
         formError.textContent = 'Səbət boşdur. Əvvəlcə paket seçin.';
         return;
@@ -354,15 +370,15 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
       submit.disabled = true;
       submit.textContent = 'Göndərilir...';
       try {
-        const res = await post('/api/uc', { action: 'create', items, ...values });
+        const res = await post('/api/uc', { game: g.slug, action: 'create', items, ...values });
         const record = toRecord(res.order, res.key);
-        saveOrder(record);
-        scheduleFinalize(record);
-        clearCart();
+        g.store.saveOrder(record);
+        scheduleFinalize(g, record);
+        g.store.clearCart();
         placedState(record);
         onPlaced(record);
       } catch (err) {
-        const target = { INVALID_PUBG_ID: pubg, INVALID_EMAIL: email, INVALID_PHONE: phone }[err.code];
+        const target = { [g.idError]: player, INVALID_EMAIL: email, INVALID_PHONE: phone }[err.code];
         if (target) {
           target.setError(err.message);
           target.input.focus();
@@ -377,7 +393,7 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
 
     inner.replaceChildren(
       h('h2', { id: 'uc-dialog-title' }, 'Sifarişi təsdiq et'),
-      h('p', { class: 'uc-dialog-sum' }, `Səbətdə ${count} paket, ${digits(totalUc)} UC. Cəmi: `, h('strong', { class: 'price' }, formatPrice(total))),
+      h('p', { class: 'uc-dialog-sum' }, `Səbətdə ${count} paket, ${packName(g, totalUc)}. Cəmi: `, h('strong', { class: 'price' }, formatPrice(total))),
       form);
   }
 
@@ -396,10 +412,10 @@ function checkoutDialog({ onPlaced, onCartRefused }) {
 // ---------- the shelf in the catalog ----------
 
 /**
- * The UC packages on their own, for the catalog page: add to the cart here,
- * confirm the order on the UC page (the cart is shared).
+ * One game's packages on their own, for the catalog page: add to the cart
+ * here, confirm the order on the game's page (the cart is shared).
  */
-export function ucShelf() {
+export function topupShelf(g) {
   let packages = [];
   let loaded = false;
   let disposed = false;
@@ -409,20 +425,20 @@ export function ucShelf() {
   const render = () => {
     if (!loaded || disposed) return;
     rerender(grid, () => (packages.length
-      ? h('ul', { class: 'uc-pack-grid' }, packages.map(packCard))
-      : emptyState('UC paketləri tezliklə burada olacaq', 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
-    const { total, count } = cartTotals(getCart(), packages);
+      ? h('ul', { class: 'uc-pack-grid' }, packages.map((p) => packCard(g, p)))
+      : emptyState(`${g.product} paketləri tezliklə burada olacaq`, 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
+    const { total, count } = cartTotals(g.store.getCart(), packages);
     bar.replaceChildren(count
       ? h('div', { class: 'uc-shelf-bar' },
         h('span', null, `Səbətdə ${count} paket: `, h('strong', { class: 'price' }, formatPrice(total))),
-        h('a', { class: 'btn btn-primary btn-small', href: '#/uc' }, 'Səbətə keç'))
+        h('a', { class: 'btn btn-primary btn-small', href: g.href }, 'Səbətə keç'))
       : '');
   };
 
   const load = async () => {
     grid.replaceChildren(loading('Paketlər yüklənir...'));
     try {
-      const data = await get('/api/uc');
+      const data = await get(g.api);
       if (disposed) return;
       packages = Array.isArray(data.packages) ? data.packages : [];
       loaded = true;
@@ -432,7 +448,7 @@ export function ucShelf() {
     }
   };
 
-  const off = onCartChange(render);
+  const off = g.store.onCartChange(render);
   load();
   return {
     node: h('div', { class: 'uc-shelf' }, grid, bar),
@@ -442,7 +458,7 @@ export function ucShelf() {
 
 // ---------- the page ----------
 
-export async function ucView() {
+async function topupView(g) {
   const cleanups = [];
   const notices = new Map();
   let packages = [];
@@ -457,21 +473,21 @@ export async function ucView() {
   const ordersBox = h('div', { class: 'uc-orders-box' });
 
   const openCheckout = () => {
-    const summary = cartTotals(getCart(), packages);
+    const summary = cartTotals(g.store.getCart(), packages);
     if (summary.count) dialog.open(summary);
   };
 
   const renderShop = () => {
     if (!loaded) {
-      rerender(cartBox, () => cartPanel(null));
+      rerender(cartBox, () => cartPanel(g, null));
       barBox.replaceChildren();
       return;
     }
     rerender(packsBox, () => (packages.length
-      ? h('ul', { class: 'uc-pack-grid' }, packages.map(packCard))
-      : emptyState('UC paketləri tezliklə burada olacaq', 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
-    rerender(cartBox, () => cartPanel(packages, openCheckout));
-    rerender(barBox, () => cartBar(packages, cartBox));
+      ? h('ul', { class: 'uc-pack-grid' }, packages.map((p) => packCard(g, p)))
+      : emptyState(`${g.product} paketləri tezliklə burada olacaq`, 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
+    rerender(cartBox, () => cartPanel(g, packages, openCheckout));
+    rerender(barBox, () => cartBar(g, packages, cartBox));
   };
 
   const withdraw = async (id, btn) => {
@@ -480,11 +496,11 @@ export async function ucView() {
     btn.disabled = true;
     notices.delete(id);
     try {
-      const res = await post('/api/uc', { action: 'withdraw', id: o.id, key: o.key });
-      updateOrder(id, { status: res.order.status, finalized: true });
+      const res = await post('/api/uc', { game: g.slug, action: 'withdraw', id: o.id, key: o.key });
+      g.store.updateOrder(id, { status: res.order.status, finalized: true });
       toast('Sifarişdən imtina etdiniz. Məlumatlarınız satıcıya göndərilmədi.', { tone: 'success' });
     } catch (err) {
-      if (err.code === 'WITHDRAW_CLOSED') updateOrder(id, { deadline: Date.now() });
+      if (err.code === 'WITHDRAW_CLOSED') g.store.updateOrder(id, { deadline: Date.now() });
       notices.set(id, err.message);
       toast(err.message, { tone: 'error' });
     }
@@ -524,13 +540,13 @@ export async function ucView() {
   };
 
   const renderOrders = () => {
-    cache = getOrders();
+    cache = g.store.getOrders();
     const opts = { onWithdraw: withdraw, notices };
-    rerender(ordersBox, () => (cache.length ? ordersPanel(cache, opts) : null));
+    rerender(ordersBox, () => (cache.length ? ordersPanel(g, cache, opts) : null));
     const placed = dialog.placedId();
     if (placed) {
       const o = cache.find((x) => x.id === placed);
-      rerender(dialog.slot, () => (o ? orderCard(o, opts) : null));
+      rerender(dialog.slot, () => (o ? orderCard(g, o, opts) : null));
     }
     syncTicker();
   };
@@ -540,13 +556,13 @@ export async function ucView() {
     packsBox.replaceChildren(loading('Paketlər yüklənir...'));
     renderShop();
     try {
-      const data = await get('/api/uc');
+      const data = await get(g.api);
       if (disposed) return;
       packages = Array.isArray(data.packages) ? data.packages : [];
       loaded = true;
       const onSale = new Set(packages.map((p) => p.uc));
-      const gone = getCart().filter((l) => !onSale.has(l.uc));
-      gone.forEach((l) => removeLine(l.uc));
+      const gone = g.store.getCart().filter((l) => !onSale.has(l.uc));
+      gone.forEach((l) => g.store.removeLine(l.uc));
       if (gone.length) toast('Səbətdəki bəzi paketlər artıq satışda deyil, onları səbətdən çıxardıq.');
       renderShop();
     } catch (err) {
@@ -558,46 +574,46 @@ export async function ucView() {
 
   /** The seller may have answered since the last visit. */
   const refreshStatuses = async () => {
-    const due = getOrders().filter((o) => (o.status === 'pending' || o.status === 'confirmed') && !isLive(o));
+    const due = g.store.getOrders().filter((o) => (o.status === 'pending' || o.status === 'confirmed') && !isLive(o));
     if (!due.length) return;
     await Promise.all(due.map(async (o) => {
       try {
-        const res = await post('/api/uc', { action: 'status', id: o.id, key: o.key });
-        updateOrder(o.id, { status: res.order.status, adminNote: res.order.adminNote });
+        const res = await post('/api/uc', { game: g.slug, action: 'status', id: o.id, key: o.key });
+        g.store.updateOrder(o.id, { status: res.order.status, adminNote: res.order.adminNote });
       } catch (err) {
-        if (err.status === 404) forgetOrder(o.id);
+        if (err.status === 404) g.store.forgetOrder(o.id);
       }
     }));
     if (!disposed) renderOrders();
   };
 
-  const dialog = checkoutDialog({
+  const dialog = checkoutDialog(g, {
     onPlaced: () => renderOrders(),
     onCartRefused: () => load(),
   });
 
   const node = h('div', { class: 'page-uc' },
     h('section', { class: 'uc-hero container', 'aria-labelledby': 'uc-title' },
-      battleStage(
-        h('h1', { id: 'uc-title' }, 'PUBG Mobile UC'),
-        h('p', { class: 'lead' }, UC_DESCRIPTION),
-        h('p', { class: 'uc-hero-how' }, 'Paketi seçin, oyun ID-nizi yazın və sifarişi təsdiqləyin. Satıcı sizinlə əlaqə saxlayıb UC-ni hesabınıza yükləyəcək.'))),
+      g.stage(
+        h('h1', { id: 'uc-title' }, g.title),
+        h('p', { class: 'lead' }, TOPUP_DESCRIPTION),
+        h('p', { class: 'uc-hero-how' }, `Paketi seçin, oyun ID-nizi yazın və sifarişi təsdiqləyin. Satıcı sizinlə əlaqə saxlayıb ${g.productAcc} hesabınıza yükləyəcək.`))),
     h('div', { class: 'uc-shop container' },
       h('section', { class: 'uc-packs', 'aria-labelledby': 'uc-packs-title' },
-        h('h2', { id: 'uc-packs-title', class: 'uc-side-title' }, 'UC paketləri'),
+        h('h2', { id: 'uc-packs-title', class: 'uc-side-title' }, `${g.product} paketləri`),
         packsBox,
         barBox),
       h('aside', { class: 'uc-side', 'aria-label': 'Səbət və sifarişlər' }, cartBox, ordersBox)),
     dialog.el);
 
-  cleanups.push(onCartChange(() => { if (!disposed) renderShop(); }));
+  cleanups.push(g.store.onCartChange(() => { if (!disposed) renderShop(); }));
   load();
   renderOrders();
   refreshStatuses();
 
   return {
     node,
-    title: 'PUBG Mobile UC',
+    title: g.title,
     cleanup: () => {
       disposed = true;
       cleanups.forEach((fn) => fn());
@@ -606,3 +622,6 @@ export async function ucView() {
     },
   };
 }
+
+export const ucView = () => topupView(GAMES.uc);
+export const deltaView = () => topupView(GAMES.delta);

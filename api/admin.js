@@ -5,10 +5,12 @@
  * GET  /api/admin?view=products               → { products: [...] } including unpublished
  * POST /api/admin { action: 'set-status', id, status, note? } → { order }
  * POST /api/admin { action: 'save-product', product: {...} }  → { product }
- * GET  /api/admin?view=uc-orders[&status=pending] → { orders: [...] } PUBG UC orders with contact
+ * GET  /api/admin?view=uc-orders[&status=pending] → { orders: [...] } top-up orders with contact
  * GET  /api/admin?view=uc-packages               → { packages: [...] } including hidden ones
  * POST /api/admin { action: 'uc-set-status', id, status, note? }        → { order }
  * POST /api/admin { action: 'uc-save-package', uc, price, sourcePrice?, isActive } → { package }
+ * The four uc-* calls are for PUBG Mobile UC; with game=delta-force (in the query
+ * or the body) they are for Delta Force Delta Coins.
  *
  * Every database function re-checks is_admin(); this endpoint checks it too so
  * non-admins get a clear 403 before any work is done.
@@ -23,7 +25,7 @@ import { getConfig, rpc, select, isAdmin, UUID_PATTERN } from './_lib/supabase.j
 import {
   SLUG_PATTERN, AVAILABILITY, ORDER_STATUSES, KINDS, PRODUCT_COLUMNS,
   adminOrder, adminProduct, publicOrder, requireAccessToken, storeError, upstreamError, optionalText,
-  adminUcOrder, publicUcOrder, ucPackage, UC_PACKAGE_COLUMNS,
+  adminUcOrder, publicUcOrder, topupGame, ucPackage, UC_PACKAGE_COLUMNS,
 } from './_lib/store.js';
 
 /** A price in AZN with at most two decimals, 0 < price <= 100000; null when empty and allowed. */
@@ -87,12 +89,12 @@ async function handleGet(req, res, token) {
   if (view === 'uc-orders') {
     const status = params.get('status');
     if (status !== null && !ORDER_STATUSES.includes(status)) throw storeError('INVALID_STATUS');
-    const result = await rpc('admin_uc_list_orders', { p_status: status }, token);
+    const result = await rpc(`admin_${topupGame(params.get('game')).db}_list_orders`, { p_status: status }, token);
     if (!result.ok || !Array.isArray(result.data)) throw upstreamError(result, 'admin');
     return sendJson(res, 200, { success: true, orders: result.data.map(adminUcOrder) });
   }
   if (view === 'uc-packages') {
-    const result = await select(`uc_packages?select=${UC_PACKAGE_COLUMNS}&order=uc.asc`, token);
+    const result = await select(`${topupGame(params.get('game')).db}_packages?select=${UC_PACKAGE_COLUMNS}&order=uc.asc`, token);
     if (!result.ok || !Array.isArray(result.data)) throw upstreamError(result, 'admin');
     return sendJson(res, 200, { success: true, packages: result.data.map(ucPackage) });
   }
@@ -123,7 +125,7 @@ async function handlePost(req, res, token) {
     if (!UUID_PATTERN.test(id)) throw storeError('ORDER_NOT_FOUND');
     if (!ORDER_STATUSES.includes(body.status)) throw storeError('INVALID_STATUS');
     const note = optionalText(body.note, 500, 'NOTE_TOO_LONG');
-    const result = await rpc('admin_uc_set_status', { p_id: id, p_status: body.status, p_admin_note: note || null }, token);
+    const result = await rpc(`admin_${topupGame(body.game).db}_set_status`, { p_id: id, p_status: body.status, p_admin_note: note || null }, token);
     if (!result.ok || !result.data || !result.data.id) throw upstreamError(result, 'admin');
     return sendJson(res, 200, { success: true, order: publicUcOrder(result.data) });
   }
@@ -131,7 +133,7 @@ async function handlePost(req, res, token) {
   if (body.action === 'uc-save-package') {
     const uc = body.uc;
     if (!Number.isInteger(uc) || uc < 1 || uc > 100000) throw storeError('INVALID_PRICE');
-    const result = await rpc('admin_uc_save_package', {
+    const result = await rpc(`admin_${topupGame(body.game).db}_save_package`, {
       p_uc: uc,
       p_price: ucPrice(body.price),
       p_source_price: ucPrice(body.sourcePrice, { optional: true }),

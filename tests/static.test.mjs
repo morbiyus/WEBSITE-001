@@ -126,8 +126,14 @@ test('every picture of the PUBG Mobile scenery is in img/pubg, and the turntable
 
 test('the weapons and figures stay in the PUBG Mobile parts of the site', () => {
   const users = frontendFiles().filter((f) => /\bbattle\.js['"]|img\/pubg/.test(read(f))).map((f) => f.replace(/\\/g, '/'));
-  assert.deepEqual(users.sort(), ['js/ui/battle.js', 'js/views/catalog.js', 'js/views/uc.js']);
+  assert.deepEqual(users.sort(), ['js/ui/battle.js', 'js/views/uc.js']);
   assert.ok(!read('css/style.css').includes('img/pubg'));
+});
+
+test('the Delta Force pages use exactly the pictures in img/delta', () => {
+  const used = new Set([...read('js/ui/delta.js').matchAll(/\$\{ART\}([\w-]+\.webp)/g)].map((m) => m[1]));
+  assert.deepEqual([...used].sort(), readdirSync(root + 'img/delta').sort());
+  assert.deepEqual(webpSize('img/delta/delta-force.webp'), [588, 330]);
 });
 
 test('the entrance shows the signature: its picture is preloaded and it can never lock the page', () => {

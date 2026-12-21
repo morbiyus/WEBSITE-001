@@ -102,6 +102,7 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
   - `007_human_anatomy_game.sql` — Human Anatomy AZE məhsulu (yalnız kataloq, sxem dəyişmir).
   - `010_nerd_variants_text.sql` — Nərd-in iki növü (uzun və qısa) üçün kataloq mətni.
   - `011_uc_prices_midasbuy.sql` — UC qiymətləri: Midasbuy (Azərbaycan) qiyməti + 20 %.
+  - `012_delta_force.sql` — Delta Force Delta Coin: paketlər, sifarişlər və funksiyalar (UC-dən ayrı cədvəllər). Qiymətlər: Midasbuy (Azərbaycan) qiyməti + 25 %.
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 
@@ -146,6 +147,7 @@ node scripts/art3d/render.mjs chess --draft         # tez baxış üçün
 
 - `img/signature.webp` girişdəki imzadır. Qələmin yolu `js/ui/signature.js`, animasiya `js/ui/intro.js` faylındadır: ana səhifədə hər açılışda, digər səhifələrdə hər vərəqdə bir dəfə göstərilir.
 - `img/pubg/` yalnız kataloqun PUBG Mobile bölməsində və `#/uc` səhifəsində işlənir (`js/ui/battle.js`). Modellər real əşyaların ölçülərinə görə qurulub; oyunun rəsmi təsvirləri və loqoları işlədilmir.
+- `img/delta/` Delta Force bölməsinin şəkilləridir (`js/ui/delta.js`): örtük və sikkələr. Hər ikisi saytın sahibinin verdiyi şəkildir, `scripts/art3d/` onları çəkmir.
 - `img/ronaldo/` ana səhifədəki azarkeş bölməsidir. Foto müəlliflik hüququ ilə qoruna bilər; tələb gəlsə, `js/views/home.js` faylından `ronaldoSection` çıxarılır.
 
 ## Axtarışda görünən səhifələr

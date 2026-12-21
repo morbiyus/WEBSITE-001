@@ -6,6 +6,7 @@ import { formatPrice, formatDateTime, orderNumber, ORDER_STATUS, AVAILABILITY, s
 import { statusBadge, emptyState, errorState, loading, pageHead } from '../ui/components.js';
 import { toast } from '../ui/toast.js';
 import { notFoundView } from './notfound.js';
+import { GAMES } from './uc.js';
 
 const STATUS_FILTERS = [['', 'Hamısı'], ['pending', 'Gözləmədə'], ['confirmed', 'Təsdiqləndi'], ['completed', 'Tamamlandı'], ['cancelled', 'Ləğv edildi']];
 
@@ -77,14 +78,23 @@ function ordersPanel() {
   return h('div', null, filters, list);
 }
 
-// ---------- PUBG Mobile UC ----------
-const ucItems = (items) => items.map((i) => `${i.uc} UC × ${i.qty}`).join(', ');
+// ---------- top-ups: PUBG Mobile UC, Delta Force Delta Coins ----------
+/** markup: what the seller adds to the Midasbuy price, in percent. */
+const TOPUPS = {
+  uc: {
+    ...GAMES.uc, markup: 20, example: ['660', '15.28', '18.34'], unsold: '; 10 UC orada satılmır',
+  },
+  delta: {
+    ...GAMES.delta, markup: 25, example: ['680', '14.94', '18.68'], unsold: ', orada verilən bonus coinlər hesaba alınmır',
+  },
+};
+const topupItems = (g, items) => items.map((i) => `${i.uc} ${g.unit} × ${i.qty}`).join(', ');
 const toNumber = (value) => {
   const n = Number(String(value).trim().replace(',', '.'));
   return String(value).trim() && Number.isFinite(n) ? n : null;
 };
-/** 20% over the source price (Midasbuy, in AZN), in whole qəpik. */
-const plus20 = (source) => Math.round((Math.round(source * 100) * 120) / 100) / 100;
+/** The game's markup over the source price (Midasbuy, in AZN), in whole qəpik. */
+const withMarkup = (g, source) => Math.round((Math.round(source * 100) * (100 + g.markup)) / 100) / 100;
 
 function copyButton(text, label) {
   return h('button', {
@@ -100,7 +110,7 @@ function copyButton(text, label) {
   }, 'Kopyala');
 }
 
-function ucOrderItem(o, onSaved) {
+function ucOrderItem(g, o, onSaved) {
   const status = select(`ucst-${o.id}`, Object.entries(ORDER_STATUS).map(([v, s]) => [v, s.label]), o.status);
   const note = h('textarea', { id: `ucnote-${o.id}`, rows: '2', maxlength: '500', placeholder: 'Müştəriyə görünən qeyd: ödəniş qaydası, yükləmə vaxtı...' });
   note.value = o.adminNote || '';
@@ -109,18 +119,18 @@ function ucOrderItem(o, onSaved) {
   return h('li', { class: 'admin-order' },
     h('details', null,
       h('summary', null,
-        h('span', { class: 'admin-order-no' }, `UC #${o.orderNo}`),
-        h('span', { class: 'admin-order-title' }, `${o.totalUc} UC: ${ucItems(o.items)}`),
+        h('span', { class: 'admin-order-no' }, `${g.unit} #${o.orderNo}`),
+        h('span', { class: 'admin-order-title' }, `${o.totalUc} ${g.unit}: ${topupItems(g, o.items)}`),
         h('span', { class: 'admin-order-customer' }, o.phone),
         h('span', { class: 'price' }, formatPrice(o.total)),
         statusBadge(o.status)),
       h('div', { class: 'admin-order-body' },
         h('dl', { class: 'facts' },
-          fact('PUBG Mobile ID', h('strong', { class: 'uc-admin-id' }, o.pubgId), ' ', copyButton(o.pubgId, `PUBG Mobile ID ${o.pubgId} kopyala`)),
+          fact(g.idLabel, h('strong', { class: 'uc-admin-id' }, o.pubgId), ' ', copyButton(o.pubgId, `${g.idLabel} ${o.pubgId} kopyala`)),
           fact('E-poçt', h('a', { href: `mailto:${o.email}` }, o.email)),
           fact('Mobil nömrə', h('a', { href: `tel:${o.phone}` }, o.phone)),
-          fact('Paketlər', o.items.map((i) => h('span', { class: 'uc-admin-line' }, `${i.uc} UC × ${i.qty}: ${formatPrice(i.price * i.qty)}`))),
-          fact('Cəmi', `${o.totalUc} UC, ${formatPrice(o.total)}`),
+          fact('Paketlər', o.items.map((i) => h('span', { class: 'uc-admin-line' }, `${i.uc} ${g.unit} × ${i.qty}: ${formatPrice(i.price * i.qty)}`))),
+          fact('Cəmi', `${o.totalUc} ${g.unit}, ${formatPrice(o.total)}`),
           fact('Tarix', formatDateTime(o.createdAt))),
         h('form', {
           class: 'admin-order-form',
@@ -128,8 +138,8 @@ function ucOrderItem(o, onSaved) {
             e.preventDefault();
             save.disabled = true;
             try {
-              await post('/api/admin', { action: 'uc-set-status', id: o.id, status: status.value, note: note.value });
-              toast(`UC sifarişi #${o.orderNo} yeniləndi.`, { tone: 'success' });
+              await post('/api/admin', { action: 'uc-set-status', game: g.slug, id: o.id, status: status.value, note: note.value });
+              toast(`${g.unit} sifarişi #${o.orderNo} yeniləndi.`, { tone: 'success' });
               onSaved();
             } catch (err) {
               toast(err.message, { tone: 'error' });
@@ -142,17 +152,17 @@ function ucOrderItem(o, onSaved) {
         save))));
 }
 
-function ucOrdersPanel() {
+function ucOrdersPanel(g) {
   const list = h('div', null, loading());
   let filter = '';
   const load = async () => {
     list.replaceChildren(loading());
     try {
-      const data = await get(`/api/admin?view=uc-orders${filter ? `&status=${filter}` : ''}`);
+      const data = await get(`/api/admin?view=uc-orders&game=${g.slug}${filter ? `&status=${filter}` : ''}`);
       const orders = data.orders || [];
       list.replaceChildren(orders.length
-        ? h('ul', { class: 'admin-orders' }, orders.map((o) => ucOrderItem(o, load)))
-        : emptyState('UC sifarişi yoxdur', filter ? 'Bu statusda sifariş tapılmadı.' : 'Müştəri 15 saniyəlik imtina müddətini keçən kimi sifariş burada görünəcək.'));
+        ? h('ul', { class: 'admin-orders' }, orders.map((o) => ucOrderItem(g, o, load)))
+        : emptyState(`${g.unit} sifarişi yoxdur`, filter ? 'Bu statusda sifariş tapılmadı.' : 'Müştəri 15 saniyəlik imtina müddətini keçən kimi sifariş burada görünəcək.'));
     } catch (err) {
       list.replaceChildren(errorState(err, load));
     }
@@ -166,8 +176,8 @@ function ucOrdersPanel() {
   return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refresh), list);
 }
 
-function ucPriceRow(p, onSaved) {
-  const name = `${p.uc} UC`;
+function ucPriceRow(g, p, onSaved) {
+  const name = `${p.uc} ${g.unit}`;
   const price = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: satış qiyməti, AZN` });
   price.value = p.price.toFixed(2);
   const source = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: mənbə qiyməti, AZN` });
@@ -186,7 +196,7 @@ function ucPriceRow(p, onSaved) {
   save.addEventListener('click', async () => {
     save.disabled = true;
     try {
-      await post('/api/admin', { action: 'uc-save-package', uc: p.uc, price: price.value, sourcePrice: source.value, isActive: active.checked });
+      await post('/api/admin', { action: 'uc-save-package', game: g.slug, uc: p.uc, price: price.value, sourcePrice: source.value, isActive: active.checked });
       toast(`${name} yeniləndi.`, { tone: 'success' });
       onSaved();
     } catch (err) {
@@ -199,29 +209,29 @@ function ucPriceRow(p, onSaved) {
     h('td', null, source),
     h('td', null, h('div', { class: 'uc-price-cell' }, price,
       h('button', {
-        type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': `${name}: mənbə qiymətinin 20% artığını yaz`,
+        type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': `${name}: mənbə qiymətinin ${g.markup}% artığını yaz`,
         onClick: () => {
           const b = toNumber(source.value);
           if (!b) {
             toast('Əvvəlcə mənbə qiymətini yazın.', { tone: 'error' });
             return;
           }
-          price.value = plus20(b).toFixed(2);
+          price.value = withMarkup(g, b).toFixed(2);
           showMarkup();
         },
-      }, '+20%'))),
+      }, `+${g.markup}%`))),
     h('td', null, markup),
     h('td', null, active),
     h('td', null, save));
 }
 
-function ucNewPackageForm(onSaved) {
-  const uc = h('input', { id: 'ucn-uc', inputmode: 'numeric', required: true, placeholder: '660' });
-  const source = h('input', { id: 'ucn-src', inputmode: 'decimal', placeholder: '15.28' });
-  const price = h('input', { id: 'ucn-price', inputmode: 'decimal', required: true, placeholder: '18.34' });
+function ucNewPackageForm(g, onSaved) {
+  const uc = h('input', { id: 'ucn-uc', inputmode: 'numeric', required: true, placeholder: g.example[0] });
+  const source = h('input', { id: 'ucn-src', inputmode: 'decimal', placeholder: g.example[1] });
+  const price = h('input', { id: 'ucn-price', inputmode: 'decimal', required: true, placeholder: g.example[2] });
   source.addEventListener('input', () => {
     const b = toNumber(source.value);
-    if (b) price.value = plus20(b).toFixed(2);
+    if (b) price.value = withMarkup(g, b).toFixed(2);
   });
   const save = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Paket əlavə et');
   return h('form', {
@@ -230,14 +240,14 @@ function ucNewPackageForm(onSaved) {
       e.preventDefault();
       const amount = Number(uc.value.trim());
       if (!Number.isInteger(amount) || amount < 1) {
-        toast('UC miqdarını tam rəqəmlə yazın, məsələn: 660.', { tone: 'error' });
+        toast(`${g.unit} miqdarını tam rəqəmlə yazın, məsələn: ${g.example[0]}.`, { tone: 'error' });
         uc.focus();
         return;
       }
       save.disabled = true;
       try {
-        await post('/api/admin', { action: 'uc-save-package', uc: amount, price: price.value, sourcePrice: source.value, isActive: true });
-        toast(`${amount} UC paketi əlavə olundu.`, { tone: 'success' });
+        await post('/api/admin', { action: 'uc-save-package', game: g.slug, uc: amount, price: price.value, sourcePrice: source.value, isActive: true });
+        toast(`${amount} ${g.unit} paketi əlavə olundu.`, { tone: 'success' });
         onSaved();
       } catch (err) {
         toast(err.message, { tone: 'error' });
@@ -247,28 +257,28 @@ function ucNewPackageForm(onSaved) {
   },
   h('h2', { class: 'uc-admin-subtitle' }, 'Yeni paket'),
   h('div', { class: 'form-grid' },
-    h('div', { class: 'field' }, h('label', { for: 'ucn-uc' }, 'UC miqdarı'), uc),
+    h('div', { class: 'field' }, h('label', { for: 'ucn-uc' }, `${g.unit} miqdarı`), uc),
     h('div', { class: 'field' }, h('label', { for: 'ucn-src' }, 'Mənbə qiyməti (AZN)'), source),
     h('div', { class: 'field' }, h('label', { for: 'ucn-price' }, 'Satış qiyməti (AZN)'), price,
-      h('p', { class: 'field-hint' }, 'Mənbə Midasbuy qiymətidir: dolları 1,70-ə vurun. 20% artığı avtomatik hesablanır.'))),
+      h('p', { class: 'field-hint' }, `Mənbə Midasbuy qiymətidir: dolları 1,70-ə vurun. ${g.markup}% artığı avtomatik hesablanır.`))),
   h('div', { class: 'form-actions' }, save));
 }
 
-function ucPricesPanel() {
+function ucPricesPanel(g) {
   const holder = h('div', null, loading());
   const load = async () => {
     holder.replaceChildren(loading());
     try {
-      const data = await get('/api/admin?view=uc-packages');
+      const data = await get(`/api/admin?view=uc-packages&game=${g.slug}`);
       const packages = data.packages || [];
       holder.replaceChildren(
-        h('p', { class: 'hint uc-admin-hint' }, 'Müştəri yalnız satış qiymətini görür. Mənbə qiyməti Midasbuy qiymətidir (dollar × 1,70); 10 UC orada satılmır. "+20%" mənbə qiymətinin 20% artığını yazır; sonra sətirdə "Yadda saxla" düyməsini basın. Satışda olmayan paket UC səhifəsində görünmür.'),
+        h('p', { class: 'hint uc-admin-hint' }, `Müştəri yalnız satış qiymətini görür. Mənbə qiyməti Midasbuy qiymətidir (dollar × 1,70)${g.unsold}. "+${g.markup}%" mənbə qiymətinin ${g.markup}% artığını yazır; sonra sətirdə "Yadda saxla" düyməsini basın. Satışda olmayan paket ${g.product} səhifəsində görünmür.`),
         packages.length
           ? h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table uc-price-table' },
             h('thead', null, h('tr', null, ['Paket', 'Mənbə qiyməti', 'Satış qiyməti', 'Fərq', 'Satışda', ''].map((t) => h('th', { scope: 'col' }, t)))),
-            h('tbody', null, packages.map((p) => ucPriceRow(p, load)))))
-          : emptyState('UC paketi yoxdur', 'Aşağıdan ilk paketi əlavə edin.'),
-        ucNewPackageForm(load));
+            h('tbody', null, packages.map((p) => ucPriceRow(g, p, load)))))
+          : emptyState(`${g.unit} paketi yoxdur`, 'Aşağıdan ilk paketi əlavə edin.'),
+        ucNewPackageForm(g, load));
     } catch (err) {
       holder.replaceChildren(errorState(err, load));
     }
@@ -382,8 +392,10 @@ export async function adminView({ query }) {
 
   const TABS = [
     ['orders', 'Sifarişlər', '#/admin', ordersPanel],
-    ['uc', 'UC sifarişləri', '#/admin?bolme=uc', ucOrdersPanel],
-    ['uc-qiymet', 'UC qiymətləri', '#/admin?bolme=uc-qiymet', ucPricesPanel],
+    ['uc', 'UC sifarişləri', '#/admin?bolme=uc', () => ucOrdersPanel(TOPUPS.uc)],
+    ['uc-qiymet', 'UC qiymətləri', '#/admin?bolme=uc-qiymet', () => ucPricesPanel(TOPUPS.uc)],
+    ['delta', 'Delta Coin sifarişləri', '#/admin?bolme=delta', () => ucOrdersPanel(TOPUPS.delta)],
+    ['delta-qiymet', 'Delta Coin qiymətləri', '#/admin?bolme=delta-qiymet', () => ucPricesPanel(TOPUPS.delta)],
     ['mehsullar', 'Məhsullar', '#/admin?bolme=mehsullar', productsPanel],
   ];
   const current = TABS.find(([key]) => key === query.get('bolme')) || TABS[0];
@@ -392,7 +404,7 @@ export async function adminView({ query }) {
   return {
     title: 'Admin',
     node: h('div', { class: 'page-admin' },
-      pageHead('Admin paneli', 'Sifarişlərin statusunu dəyiş, UC qiymətlərini və kataloqu idarə et.'),
+      pageHead('Admin paneli', 'Sifarişlərin statusunu dəyiş, UC və Delta Coin qiymətlərini və kataloqu idarə et.'),
       h('div', { class: 'container' }, tabs, current[3]())),
   };
 }
