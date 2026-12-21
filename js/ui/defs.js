@@ -16,6 +16,6 @@ export function ensureDefs() {
       s('radialGradient', { id: 'vg-shine', cx: '0.34', cy: '0.28', r: '0.7' },
         s('stop', { offset: '0', 'stop-color': '#FFFBEA', 'stop-opacity': '0.75' }),
         s('stop', { offset: '0.45', 'stop-color': '#FFFBEA', 'stop-opacity': '0.08' }),
-        s('stop', { offset: '1', 'stop-color': '#FFFBEA', 'stop-opacity': '0' })));
+        s('stop', { offset: '1', 'stop-color': '#FFFBEA', 'stop-opacity': '0' }))));
   document.body.appendChild(defs);
 }
