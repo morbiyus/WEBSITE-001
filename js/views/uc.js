@@ -16,7 +16,7 @@ import {
   getOrders, saveOrder, updateOrder, forgetOrder,
 } from '../lib/cart.js';
 
-export const UC_DESCRIPTION = 'PUBG Mobile hesabına sadəcə ID ilə UC yüklə! Rəsmi və təhlükəsiz sistem, ani çatdırılma və sərfəli qiymətlərlə.';
+export const UC_DESCRIPTION = 'Şifrə istəmirik. Sifarişi satıcı özü yoxlayır və sizinlə əlaqə saxlayır. VAZEDGAME müstəqil satıcıdır.';
 
 const WINDOW_MS = 15000;
 // The server shows an order to the seller 3 s after its 15 s; ask a little later.

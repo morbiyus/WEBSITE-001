@@ -35,7 +35,7 @@ function hero(cleanups) {
         h('h1', { id: 'hero-title', class: 'hero-title' },
           h('span', { class: 'hero-line' }, 'Oyunun lideri.'),
           h('span', { class: 'hero-line' }, 'Etibarın ünvanı.')),
-        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlar və PUBG Mobile UC bir ünvanda: ani çatdırılma, təhlükəsiz sifariş.'),
+        h('p', { class: 'hero-lead' }, 'Pulsuz oyunlar və PUBG Mobile UC bir ünvanda. Kart məlumatı istənmir.'),
         h('div', { class: 'hero-actions' },
           h('a', { class: 'btn btn-primary btn-large', href: '#/katalog' }, 'Kataloqa bax'),
           h('a', { class: 'btn btn-ghost btn-large', href: '#/oyunlar' }, 'Pulsuz oyna'))),
