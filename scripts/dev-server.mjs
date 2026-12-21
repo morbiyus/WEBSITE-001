@@ -45,7 +45,7 @@ const pageRoutes = new Map(config.routes.filter((r) => r.dest && r.dest.startsWi
 async function serveStatic(pathname, res) {
   let rel = decodeURIComponent(pathname);
   if (rel === '/' || rel === '') rel = '/index.html';
-  rel = pageRoutes.get(rel) || rel;
+  if (pageRoutes.has(rel)) rel = `${pageRoutes.get(rel)}.html`; // cleanUrls: Vercel knows the pages without .html
   const file = normalize(join(root, rel));
   if (!file.startsWith(root) || rel.includes('/.') || rel.startsWith('/api/') || rel.startsWith('/scripts/') || rel.startsWith('/tests/') || rel.startsWith('/supabase/')) {
     res.statusCode = 404;

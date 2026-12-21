@@ -16,9 +16,11 @@ test('the written pages, sitemap and robots.txt are what the script makes now', 
 test('every page is deployed under its own address, before the catch-all route', () => {
   const statics = config.builds.filter((b) => b.use === '@vercel/static').map((b) => b.src);
   for (const g of ['pages/*.html', 'sitemap.xml', 'robots.txt']) assert.ok(statics.includes(g), `${g} is deployed`);
+  // With cleanUrls Vercel stores a page without .html, and a route to the .html name is a 404.
+  assert.equal(config.cleanUrls, true);
   const last = config.routes.findIndex((r) => r.dest === '/$1');
   for (const { slug } of PAGES) {
-    const at = config.routes.findIndex((r) => r.src === `/${slug}` && r.dest === `/pages/${slug}.html`);
+    const at = config.routes.findIndex((r) => r.src === `/${slug}` && r.dest === `/pages/${slug}`);
     assert.ok(at >= 0 && at < last, `/${slug} is routed`);
     assert.ok(read('sitemap.xml').includes(`<loc>${SITE}/${slug}</loc>`));
     assert.ok(read('js/ui/layout.js').includes(`href: '/${slug}'`), `the footer links to /${slug}`);

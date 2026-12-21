@@ -155,15 +155,15 @@
     },
     {
       "src": "/nerd-oyna",
-      "dest": "/pages/nerd-oyna.html"
+      "dest": "/pages/nerd-oyna"
     },
     {
       "src": "/domino-oyna",
-      "dest": "/pages/domino-oyna.html"
+      "dest": "/pages/domino-oyna"
     },
     {
       "src": "/sahmat-oyna",
-      "dest": "/pages/sahmat-oyna.html"
+      "dest": "/pages/sahmat-oyna"
     },
     {
       "src": "/(.*)",
