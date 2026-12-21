@@ -1634,17 +1634,19 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
 .gear-hint { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--mist); font-size: 0.875rem; }
 .gear-hint svg { width: 48px; height: 16px; fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 900px) {
-  .battle-stage { min-height: 0; align-items: stretch; }
-  .battle-picture { position: relative; aspect-ratio: 4 / 3; z-index: auto; }
-  .battle-cover { left: 50%; right: auto; transform: translateX(-50%); max-width: none; -webkit-mask-image: none; mask-image: none; }
-  .battle-picture::after { background: linear-gradient(0deg, #0D0805, rgba(13, 8, 5, 0) 26%); }
-  .battle-copy { max-width: none; padding-top: 4px; }
+  /* Phones and tablets: the cover fills the band behind the words, half see-through. */
+  .battle-stage { min-height: clamp(360px, 92vw, 520px); align-items: end; }
+  .battle-glow { display: none; }
+  .battle-cover {
+    inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0.5;
+    object-fit: cover; object-position: 50% 12%; -webkit-mask-image: none; mask-image: none;
+  }
+  .battle-picture::after { background: linear-gradient(180deg, rgba(7, 5, 6, 0.15), rgba(7, 5, 6, 0.55) 45%, rgba(7, 5, 6, 0.88)); }
+  .battle-copy { max-width: none; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.75); }
   .gear { grid-template-columns: 1fr; }
   .gear-text { min-height: 0; }
 }
 @media (max-width: 600px) {
-  .battle-picture { aspect-ratio: 640 / 860; }
-  .battle-cover { left: 0; width: 100%; transform: none; }
   .gear-dial { height: 340px; }
   .gear-object { width: min(100%, calc(330px * var(--w) / var(--h))); }
 }
