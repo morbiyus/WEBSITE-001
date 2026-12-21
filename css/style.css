@@ -788,6 +788,19 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .admin-order-body .facts { margin-top: 0; }
 .admin-order-form .btn { margin-top: 16px; }
 .admin-toolbar { display: flex; justify-content: flex-end; margin-bottom: 16px; }
+/* every category's orders in one list; a row leads to the order's own tab */
+.all-order {
+  display: grid; grid-template-columns: 9.5rem minmax(0, 1fr) 12.5rem 7.5rem 8.5rem; align-items: center; gap: 4px 20px;
+  padding: 12px 8px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--line);
+}
+.all-order:hover { background: var(--onyx); }
+.all-order-category { font-weight: 640; color: var(--gold-hi); }
+.all-order-title { font-weight: 600; overflow-wrap: anywhere; }
+.all-order-sub { display: block; font-size: 0.875rem; font-weight: 400; color: var(--mist); }
+.all-order-date { font-size: 0.875rem; color: var(--mist); }
+.all-order .price { font-size: 1.125rem; text-align: right; }
+.all-order .status { justify-self: start; }
+.all-orders-failed { margin-bottom: 16px; color: var(--red); }
 .admin-table { width: 100%; border-collapse: collapse; }
 .admin-table th { text-align: left; font-size: 0.8125rem; color: var(--mist); font-weight: 560; padding: 10px 8px; border-bottom: 1px solid var(--line); }
 .admin-table td { padding: 12px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
@@ -1905,6 +1918,9 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .admin-order summary { grid-template-columns: 4rem minmax(0, 1fr) auto; }
   .admin-order-customer, .admin-order summary .price { display: none; }
   .admin-order-body { grid-template-columns: 1fr; }
+  .all-order { grid-template-columns: minmax(0, 1fr) auto; }
+  .all-order .status { grid-area: 1 / 2; justify-self: end; }
+  .all-order-title { grid-column: 1 / -1; }
   .dpad { display: grid; }
 }
 
