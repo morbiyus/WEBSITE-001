@@ -9,7 +9,7 @@ import { h, s } from '../lib/dom.js';
 import { get, post } from '../lib/api.js';
 import { formatPrice } from '../lib/format.js';
 import { toast } from '../ui/toast.js';
-import { battleStage, gearViewer, packArt, ucIcon } from '../ui/battle.js';
+import { battleStage, packArt, ucIcon } from '../ui/battle.js';
 import { emptyState, errorState, loading } from '../ui/components.js';
 import {
   getCart, onCartChange, qtyOf, setQty, addOne, removeLine, clearCart, cartTotals, MAX_PER_PACKAGE,
@@ -576,9 +576,6 @@ export async function ucView() {
     onCartRefused: () => load(),
   });
 
-  const gear = gearViewer();
-  cleanups.push(gear.cleanup);
-
   const node = h('div', { class: 'page-uc' },
     h('section', { class: 'uc-hero container', 'aria-labelledby': 'uc-title' },
       battleStage(
@@ -591,7 +588,6 @@ export async function ucView() {
         packsBox,
         barBox),
       h('aside', { class: 'uc-side', 'aria-label': 'Səbət və sifarişlər' }, cartBox, ordersBox)),
-    h('div', { class: 'container' }, gear.node),
     dialog.el);
 
   cleanups.push(onCartChange(() => { if (!disposed) renderShop(); }));

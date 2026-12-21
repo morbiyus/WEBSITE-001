@@ -9,7 +9,7 @@ import { tilt } from '../ui/tilt.js';
 import { productCard, emptyState, errorState, loading, pageHead } from '../ui/components.js';
 import { PLATFORMS, DEFAULT_PLATFORM, platformBySlug } from '../lib/platforms.js';
 import { ucCoin, ucShelf, UC_DESCRIPTION } from './uc.js';
-import { battleStage, gearViewer } from '../ui/battle.js';
+import { battleStage } from '../ui/battle.js';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -143,15 +143,13 @@ export async function catalogView({ query, path }) {
     const p = current;
     if (p.slug === 'pubg-mobile') {
       const shelf = ucShelf();
-      const gear = gearViewer();
-      panelCleanup = () => { shelf.cleanup(); gear.cleanup(); };
+      panelCleanup = () => { shelf.cleanup(); };
       panel.replaceChildren(
         battleStage(
           h('h2', { id: 'platform-title', tabindex: '-1' }, 'PUBG Mobile UC'),
           h('p', { class: 'lead' }, UC_DESCRIPTION),
           h('a', { class: 'section-link', href: '#/uc' }, 'UC səhifəsi')),
-        shelf.node,
-        gear.node);
+        shelf.node);
     } else if (p.slug === 'reqemsal') {
       panel.replaceChildren(panelHead(p, p.blurb), digitalBody());
     } else {
