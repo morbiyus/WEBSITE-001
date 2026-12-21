@@ -8,7 +8,7 @@ import { ucCoin, UC_DESCRIPTION } from './uc.js';
 function ucSection() {
   return h('section', { class: 'section container', 'aria-labelledby': 'uc-promo-title' },
     h('a', { class: 'uc-promo', href: '#/uc' },
-      h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, ucCoin(), ucCoin(), ucCoin()),
+      h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, ucCoin()),
       h('span', { class: 'uc-promo-copy' },
         h('h2', { id: 'uc-promo-title' }, 'PUBG Mobile UC'),
         h('span', { class: 'uc-promo-text' }, UC_DESCRIPTION)),

@@ -1553,20 +1553,7 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
 
 /* The coin: a milled rim, a bevel down to an amber face with rays, raised
    "UC" letters with a cast shadow, a highlight and one spark of light. */
-.uc-coin { display: block; overflow: visible; }
-.uc-coin-rim { fill: url(#vg-uc-rim); }
-.uc-coin-mill { fill: none; stroke: #6A3F08; stroke-width: 2.6; stroke-dasharray: 1.1 1.5; opacity: 0.55; }
-.uc-coin-bevel { fill: url(#vg-uc-bevel); }
-.uc-coin-face { fill: url(#vg-uc-face); }
-.uc-coin-rays { fill: #FFF3C8; opacity: 0.16; }
-.uc-coin-groove { fill: none; stroke: #6E3D06; stroke-width: 1.2; opacity: 0.8; }
-.uc-coin-letters-shadow {
-  fill: none; stroke: #5A3204; stroke-width: 10.5; stroke-linejoin: round;
-  transform: translate(0.6px, 1.8px); opacity: 0.85;
-}
-.uc-coin-letters { fill: none; stroke: url(#vg-uc-letter); stroke-width: 7.2; stroke-linejoin: round; }
-.uc-coin-shine { fill: url(#vg-shine); pointer-events: none; opacity: 0.8; }
-.uc-coin-spark { fill: #FFFDF0; filter: drop-shadow(0 0 2px rgba(255, 246, 214, 0.9)); }
+.uc-coin { display: block; object-fit: contain; }
 
 .page-uc { padding-bottom: clamp(64px, 8vw, 112px); }
 .uc-hero { padding-block: clamp(20px, 3vw, 36px) clamp(28px, 4vw, 48px); }
@@ -1587,11 +1574,21 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   position: relative; isolation: isolate; overflow: hidden; display: grid; align-items: center;
   min-height: clamp(400px, 40vw, 520px); background: #0D0805;
 }
-.battle-picture { position: absolute; inset: 0; z-index: -1; }
-.battle-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
+.battle-picture { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+/* A blurred, darkened copy of the cover fills the band; the sharp cover stands on the right. */
+.battle-glow {
+  position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px);
+  object-fit: cover; object-position: 70% 30%; filter: blur(32px) saturate(1.1) brightness(0.42);
+}
+.battle-cover {
+  position: absolute; top: 0; right: 0; height: 100%; width: auto; max-width: 62%;
+  object-fit: cover; object-position: 50% 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 26%);
+  mask-image: linear-gradient(90deg, transparent, #000 26%);
+}
 .battle-picture::after {
   content: ''; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(7, 5, 6, 0.88), rgba(7, 5, 6, 0.66) 30%, rgba(7, 5, 6, 0) 56%);
+  background: linear-gradient(90deg, rgba(7, 5, 6, 0.88), rgba(7, 5, 6, 0.6) 34%, rgba(7, 5, 6, 0) 58%);
 }
 .battle-copy { padding: clamp(24px, 4vw, 56px); max-width: 45%; display: grid; gap: 14px; justify-items: start; }
 .battle-copy > * { margin: 0; }
@@ -1638,14 +1635,16 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
 .gear-hint svg { width: 48px; height: 16px; fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 900px) {
   .battle-stage { min-height: 0; align-items: stretch; }
-  .battle-picture { position: relative; aspect-ratio: 2; z-index: auto; }
+  .battle-picture { position: relative; aspect-ratio: 4 / 3; z-index: auto; }
+  .battle-cover { left: 50%; right: auto; transform: translateX(-50%); max-width: none; -webkit-mask-image: none; mask-image: none; }
   .battle-picture::after { background: linear-gradient(0deg, #0D0805, rgba(13, 8, 5, 0) 26%); }
   .battle-copy { max-width: none; padding-top: 4px; }
   .gear { grid-template-columns: 1fr; }
   .gear-text { min-height: 0; }
 }
 @media (max-width: 600px) {
-  .battle-picture { aspect-ratio: 780 / 954; }
+  .battle-picture { aspect-ratio: 640 / 860; }
+  .battle-cover { left: 0; width: 100%; transform: none; }
   .gear-dial { height: 340px; }
   .gear-object { width: min(100%, calc(330px * var(--w) / var(--h))); }
 }
@@ -1788,14 +1787,9 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   transition: box-shadow 260ms ease;
 }
 .uc-promo:hover { box-shadow: inset 0 0 0 1px var(--gold), 0 44px 64px -40px rgba(212, 175, 55, 0.5); }
-.uc-promo-coins { position: relative; display: block; width: 124px; height: 96px; }
-.uc-promo-coins .uc-coin { position: absolute; width: 62px; height: 62px; transition: transform 500ms var(--ease-out); }
-.uc-promo-coins .uc-coin:nth-child(1) { left: 0; top: 30px; transform: rotate(-12deg); }
-.uc-promo-coins .uc-coin:nth-child(2) { left: 30px; top: 4px; }
-.uc-promo-coins .uc-coin:nth-child(3) { left: 60px; top: 32px; transform: rotate(10deg); }
-.uc-promo:hover .uc-coin:nth-child(1) { transform: translate(-4px, 2px) rotate(-22deg); }
-.uc-promo:hover .uc-coin:nth-child(2) { transform: translateY(-8px) rotate(-6deg); }
-.uc-promo:hover .uc-coin:nth-child(3) { transform: translate(4px, 2px) rotate(20deg); }
+.uc-promo-coins { position: relative; display: block; width: 124px; height: 108px; }
+.uc-promo-coins .uc-coin { width: 100%; height: 100%; transition: transform 500ms var(--ease-out); }
+.uc-promo:hover .uc-coin { transform: translateY(-6px) scale(1.06); }
 .uc-promo-copy { display: grid; gap: 8px; }
 .uc-promo h2 { font-size: clamp(1.5rem, 1.3vw + 1.1rem, 2.25rem); font-weight: 320; font-stretch: 120%; line-height: 1.1; }
 .uc-promo-text { color: var(--ivory-dim); max-width: 60ch; }
@@ -1844,10 +1838,7 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .uc-pack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .uc-pack { padding: 14px; }
   .uc-promo { grid-template-columns: 1fr; }
-  .uc-promo-coins { width: 104px; height: 76px; }
-  .uc-promo-coins .uc-coin { width: 52px; height: 52px; }
-  .uc-promo-coins .uc-coin:nth-child(2) { left: 26px; }
-  .uc-promo-coins .uc-coin:nth-child(3) { left: 52px; top: 26px; }
+  .uc-promo-coins { width: 104px; height: 90px; }
 }
 
 /* ---------- responsive ---------- */

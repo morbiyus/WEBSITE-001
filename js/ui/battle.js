@@ -1,27 +1,36 @@
-// VAZEDGAME — the PUBG Mobile scenery: the stage with the geared figure, the
-// pictures on the UC packages and the gear that turns in the visitor's hand.
+// VAZEDGAME — the PUBG Mobile scenery: the stage with the PUBG Mobile cover,
+// the UC picture on the packages and the gear that turns in the visitor's hand.
 // Only the catalog's PUBG Mobile panel and the UC page use it.
-// All objects are our own models (scripts/art3d/scenes/battle-*.mjs).
+// The cover and the UC cards are the owner's pictures; the gear objects are
+// our own models (scripts/art3d/scenes/battle-*.mjs).
 
 import { h, s } from '../lib/dom.js';
 
 const ART = '/img/pubg/';
 
-/** The wide picture with the page's own words on its dark side. */
+/**
+ * The PUBG Mobile cover (the owner's picture) on the right, the page's own
+ * words on the left; a blurred copy of the cover fills the rest of the band.
+ */
 export function battleStage(...copy) {
   return h('div', { class: 'battle-stage' },
-    h('picture', { class: 'battle-picture' },
-      h('source', { media: '(max-width: 600px)', srcset: `${ART}sehne-dik.webp`, width: '780', height: '954' }),
-      h('img', { src: `${ART}sehne.webp`, width: '1680', height: '724', alt: '', decoding: 'async', fetchpriority: 'high' })),
+    h('div', { class: 'battle-picture' },
+      h('img', { class: 'battle-glow', src: `${ART}pubg-mobile.webp`, width: '640', height: '860', alt: '', decoding: 'async' }),
+      h('img', { class: 'battle-cover', src: `${ART}pubg-mobile.webp`, width: '640', height: '860', alt: '', decoding: 'async', fetchpriority: 'high' })),
     h('div', { class: 'battle-copy' }, copy));
 }
 
-// The bigger the package, the bigger the thing that holds the coins.
-const PACKS = [[60, 'uc-tek'], [120, 'uc-deste'], [300, 'uc-tava'], [600, 'uc-debilqe'], [1000, 'uc-qutu'], [Infinity, 'uc-yuk']];
+/** The stack of UC cards as a small square icon (catalog tile, home band). */
+export function ucIcon(props = {}) {
+  return h('img', {
+    class: ['uc-coin', props.class], src: `${ART}uc-ikon.webp`, width: '256', height: '256',
+    alt: '', 'aria-hidden': 'true', decoding: 'async',
+  });
+}
 
-export function packArt(uc) {
-  const [, name] = PACKS.find(([below]) => uc < below);
-  return h('img', { class: 'uc-pack-art', src: `${ART}${name}.webp`, width: '480', height: '360', alt: '', loading: 'lazy', decoding: 'async' });
+// Every package shows the same stack of UC cards (the owner's picture).
+export function packArt() {
+  return h('img', { class: 'uc-pack-art', src: `${ART}uc-paket.webp`, width: '480', height: '360', alt: '', loading: 'lazy', decoding: 'async' });
 }
 
 // ---------- gear to turn ----------

@@ -9,7 +9,7 @@ import { h, s } from '../lib/dom.js';
 import { get, post } from '../lib/api.js';
 import { formatPrice } from '../lib/format.js';
 import { toast } from '../ui/toast.js';
-import { battleStage, gearViewer, packArt } from '../ui/battle.js';
+import { battleStage, packArt, ucIcon } from '../ui/battle.js';
 import { emptyState, errorState, loading } from '../ui/components.js';
 import {
   getCart, onCartChange, qtyOf, setQty, addOne, removeLine, clearCart, cartTotals, MAX_PER_PACKAGE,
@@ -43,32 +43,10 @@ const isLive = (o) => o.status === 'pending' && Date.now() < o.deadline;
 const ringOffset = (left) => (100 * (1 - Math.min(1, left / WINDOW_MS))).toFixed(2);
 const xLabel = (secs) => `Sifarişdən imtina et: ${secs} saniyə qalıb`;
 
-// ---------- the coin ----------
+// ---------- the UC mark ----------
 
-// Twenty rays fan out of the centre of the face.
-const UC_RAYS = Array.from({ length: 20 }, (_, i) => {
-  const a = (i / 20) * Math.PI * 2;
-  const p = (t) => `${(50 + 37 * Math.cos(t)).toFixed(2)} ${(50 + 37 * Math.sin(t)).toFixed(2)}`;
-  return `M50 50L${p(a - 0.06)}L${p(a + 0.06)}Z`;
-}).join('');
-// The letters are drawn as strokes, so they look the same in every browser.
-const UC_LETTERS = 'M29.5 38.5V53.5a7.75 7.75 0 0 0 15.5 0V38.5M72.4 43.6A10.5 10.5 0 1 0 72.4 58.4';
-const UC_SPARK = 'M76 15l1.7 5.6 5.6 1.7-5.6 1.7L76 29.6l-1.7-5.6-5.6-1.7 5.6-1.7z';
-
-/** A minted gold coin with raised "UC" letters (drawn here; no game artwork). */
-export function ucCoin(props = {}) {
-  return s('svg', { viewBox: '0 0 100 100', class: ['uc-coin', props.class], 'aria-hidden': 'true', focusable: 'false' },
-    s('circle', { cx: '50', cy: '50', r: '48', class: 'uc-coin-rim' }),
-    s('circle', { cx: '50', cy: '50', r: '45.4', class: 'uc-coin-mill' }),
-    s('circle', { cx: '50', cy: '50', r: '41.5', class: 'uc-coin-bevel' }),
-    s('circle', { cx: '50', cy: '50', r: '37.5', class: 'uc-coin-face' }),
-    s('path', { d: UC_RAYS, class: 'uc-coin-rays' }),
-    s('circle', { cx: '50', cy: '50', r: '37.5', class: 'uc-coin-groove' }),
-    s('path', { d: UC_LETTERS, class: 'uc-coin-letters-shadow' }),
-    s('path', { d: UC_LETTERS, class: 'uc-coin-letters' }),
-    s('circle', { cx: '50', cy: '50', r: '48', class: 'uc-coin-shine' }),
-    s('path', { d: UC_SPARK, class: 'uc-coin-spark' }));
-}
+/** The stack of UC cards (the owner's picture), as a small square icon. */
+export const ucCoin = ucIcon;
 
 
 // ---------- handing orders to the seller ----------
@@ -598,9 +576,6 @@ export async function ucView() {
     onCartRefused: () => load(),
   });
 
-  const gear = gearViewer();
-  cleanups.push(gear.cleanup);
-
   const node = h('div', { class: 'page-uc' },
     h('section', { class: 'uc-hero container', 'aria-labelledby': 'uc-title' },
       battleStage(
@@ -613,7 +588,6 @@ export async function ucView() {
         packsBox,
         barBox),
       h('aside', { class: 'uc-side', 'aria-label': 'Səbət və sifarişlər' }, cartBox, ordersBox)),
-    h('div', { class: 'container' }, gear.node),
     dialog.el);
 
   cleanups.push(onCartChange(() => { if (!disposed) renderShop(); }));
