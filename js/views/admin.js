@@ -2,6 +2,7 @@ import { h } from '../lib/dom.js';
 import { get, post } from '../lib/api.js';
 import { requireUser } from '../lib/guard.js';
 import { invalidateCatalog } from '../lib/catalog.js';
+import { loadAllOrders, orderHref } from '../lib/all-orders.js';
 import { formatPrice, formatDateTime, orderNumber, ORDER_STATUS, AVAILABILITY, slugify } from '../lib/format.js';
 import { statusBadge, emptyState, errorState, loading, pageHead } from '../ui/components.js';
 import { toast } from '../ui/toast.js';
@@ -14,13 +15,73 @@ function select(id, options, value) {
   return h('select', { id }, options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
 }
 
-// ---------- orders ----------
+function statusFilter(value, onPick) {
+  return h('fieldset', { class: 'segmented' }, h('legend', { class: 'visually-hidden' }, 'Status'),
+    STATUS_FILTERS.map(([status, label]) => h('label', { class: 'segmented-option' },
+      h('input', { type: 'radio', name: 'order-status', value: status, checked: status === value, onChange: () => onPick(status) }),
+      h('span', null, label))));
+}
+
+const refreshButton = (load) => h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => load() }, 'Yenilə');
+
+// ---------- every category's orders in one list ----------
+function allOrderRow(o) {
+  return h('li', null, h('a', { class: 'all-order', href: orderHref(o) },
+    h('span', { class: 'all-order-category' }, o.category, ' ', h('span', { class: 'all-order-sub' }, orderNumber(o.orderNo))),
+    h('span', { class: 'all-order-title' }, o.title, ' ', h('span', { class: 'all-order-sub' }, o.customer)),
+    h('span', { class: 'all-order-date' }, formatDateTime(o.createdAt)),
+    h('span', { class: 'price' }, formatPrice(o.price)),
+    statusBadge(o.status)));
+}
+
+function allOrdersPanel(query) {
+  const list = h('div', null, loading());
+  // The status stays in the address, so "back" from an order keeps the filter.
+  let filter = STATUS_FILTERS.some(([status]) => status === query.get('status')) ? query.get('status') : '';
+  let latest = 0;
+  const load = async () => {
+    const turn = ++latest;
+    list.replaceChildren(loading());
+    try {
+      const { orders, failed } = await loadAllOrders(filter, get);
+      if (turn !== latest) return; // another status was picked meanwhile
+      list.replaceChildren(
+        ...(failed.length ? [h('p', { class: 'hint all-orders-failed', role: 'alert' }, `Bu bölmələrin sifarişləri yüklənmədi: ${failed.join(', ')}. "Yenilə" düyməsini basın.`)] : []),
+        orders.length
+          ? h('ul', { class: 'admin-orders' }, orders.map(allOrderRow))
+          : emptyState('Sifariş yoxdur', filter ? 'Bu statusda sifariş tapılmadı.' : 'Bütün bölmələrin yeni sifarişləri burada görünəcək.'));
+    } catch (err) {
+      if (turn === latest) list.replaceChildren(errorState(err, load));
+    }
+  };
+  const filters = statusFilter(filter, (status) => {
+    filter = status;
+    history.replaceState(null, '', `#/admin${status ? `?status=${status}` : ''}`);
+    load();
+  });
+  load();
+  return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refreshButton(load)), list);
+}
+
+/** Opens the order that was picked in the list of all orders. */
+function openOrder(list, orderNo) {
+  const item = [...list.querySelectorAll('.admin-order')].find((li) => li.dataset.no === orderNo);
+  if (!item) {
+    toast(`Sifariş #${orderNo} bu siyahıda tapılmadı.`, { tone: 'error' });
+    return;
+  }
+  item.querySelector('details').open = true;
+  item.querySelector('summary').focus({ preventScroll: true });
+  item.scrollIntoView({ block: 'start' });
+}
+
+// ---------- catalog orders ----------
 function orderItem(o, onSaved) {
   const status = select(`st-${o.id}`, Object.entries(ORDER_STATUS).map(([v, s]) => [v, s.label]), o.status);
   const note = h('textarea', { id: `note-${o.id}`, rows: '2', maxlength: '500', value: o.adminNote, placeholder: 'Müştəriyə görünən qeyd: ödəniş qaydası, çatdırılma vaxtı...' });
   note.value = o.adminNote || '';
   const save = h('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Yadda saxla');
-  return h('li', { class: 'admin-order' },
+  return h('li', { class: 'admin-order', dataset: { no: o.orderNo } },
     h('details', null,
       h('summary', null,
         h('span', { class: 'admin-order-no' }, orderNumber(o.orderNo)),
@@ -55,7 +116,7 @@ function orderItem(o, onSaved) {
         save))));
 }
 
-function ordersPanel() {
+function ordersPanel(query) {
   const list = h('div', null, loading());
   let filter = '';
   const load = async () => {
@@ -70,12 +131,9 @@ function ordersPanel() {
       list.replaceChildren(errorState(err, load));
     }
   };
-  const filters = h('fieldset', { class: 'segmented' }, h('legend', { class: 'visually-hidden' }, 'Status'),
-    STATUS_FILTERS.map(([value, label]) => h('label', { class: 'segmented-option' },
-      h('input', { type: 'radio', name: 'order-status', value, checked: value === filter, onChange: () => { filter = value; load(); } }),
-      h('span', null, label))));
-  load();
-  return h('div', null, filters, list);
+  const filters = statusFilter(filter, (status) => { filter = status; load(); });
+  load().then(() => { if (query.get('sifaris')) openOrder(list, query.get('sifaris')); });
+  return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refreshButton(load)), list);
 }
 
 // ---------- top-ups: PUBG Mobile UC, Delta Force Delta Coins ----------
@@ -116,10 +174,10 @@ function ucOrderItem(g, o, onSaved) {
   note.value = o.adminNote || '';
   const save = h('button', { type: 'submit', class: 'btn btn-primary btn-small' }, 'Yadda saxla');
   const fact = (term, ...value) => h('div', null, h('dt', null, term), h('dd', null, ...value));
-  return h('li', { class: 'admin-order' },
+  return h('li', { class: 'admin-order', dataset: { no: o.orderNo } },
     h('details', null,
       h('summary', null,
-        h('span', { class: 'admin-order-no' }, `${g.unit} #${o.orderNo}`),
+        h('span', { class: 'admin-order-no' }, orderNumber(o.orderNo)),
         h('span', { class: 'admin-order-title' }, `${o.totalUc} ${g.unit}: ${topupItems(g, o.items)}`),
         h('span', { class: 'admin-order-customer' }, o.phone),
         h('span', { class: 'price' }, formatPrice(o.total)),
@@ -152,7 +210,7 @@ function ucOrderItem(g, o, onSaved) {
         save))));
 }
 
-function ucOrdersPanel(g) {
+function ucOrdersPanel(g, query) {
   const list = h('div', null, loading());
   let filter = '';
   const load = async () => {
@@ -167,13 +225,9 @@ function ucOrdersPanel(g) {
       list.replaceChildren(errorState(err, load));
     }
   };
-  const filters = h('fieldset', { class: 'segmented' }, h('legend', { class: 'visually-hidden' }, 'Status'),
-    STATUS_FILTERS.map(([value, label]) => h('label', { class: 'segmented-option' },
-      h('input', { type: 'radio', name: 'uc-order-status', value, checked: value === filter, onChange: () => { filter = value; load(); } }),
-      h('span', null, label))));
-  const refresh = h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => load() }, 'Yenilə');
-  load();
-  return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refresh), list);
+  const filters = statusFilter(filter, (status) => { filter = status; load(); });
+  load().then(() => { if (query.get('sifaris')) openOrder(list, query.get('sifaris')); });
+  return h('div', null, h('div', { class: 'admin-toolbar uc-admin-toolbar' }, filters, refreshButton(load)), list);
 }
 
 function ucPriceRow(g, p, onSaved) {
@@ -391,20 +445,26 @@ export async function adminView({ query }) {
   if (!user.isAdmin) return notFoundView();
 
   const TABS = [
-    ['orders', 'Sifarişlər', '#/admin', ordersPanel],
-    ['uc', 'UC sifarişləri', '#/admin?bolme=uc', () => ucOrdersPanel(TOPUPS.uc)],
+    ['hamisi', 'Bütün sifarişlər', '#/admin', allOrdersPanel],
+    ['sifarisler', 'Məhsul sifarişləri', '#/admin?bolme=sifarisler', ordersPanel],
+    ['uc', 'UC sifarişləri', '#/admin?bolme=uc', (q) => ucOrdersPanel(TOPUPS.uc, q)],
     ['uc-qiymet', 'UC qiymətləri', '#/admin?bolme=uc-qiymet', () => ucPricesPanel(TOPUPS.uc)],
-    ['delta', 'Delta Coin sifarişləri', '#/admin?bolme=delta', () => ucOrdersPanel(TOPUPS.delta)],
+    ['delta', 'Delta Coin sifarişləri', '#/admin?bolme=delta', (q) => ucOrdersPanel(TOPUPS.delta, q)],
     ['delta-qiymet', 'Delta Coin qiymətləri', '#/admin?bolme=delta-qiymet', () => ucPricesPanel(TOPUPS.delta)],
     ['mehsullar', 'Məhsullar', '#/admin?bolme=mehsullar', productsPanel],
   ];
   const current = TABS.find(([key]) => key === query.get('bolme')) || TABS[0];
   const tabs = h('nav', { class: 'tabs', 'aria-label': 'Admin bölmələri' },
     TABS.map(([key, label, href]) => h('a', { href, 'aria-current': key === current[0] ? 'page' : null }, label)));
+  // On a narrow screen the tabs scroll sideways: bring the open one into view.
+  requestAnimationFrame(() => {
+    const tab = tabs.querySelector('[aria-current]');
+    tabs.scrollLeft = tab.offsetLeft - tabs.firstElementChild.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+  });
   return {
     title: 'Admin',
     node: h('div', { class: 'page-admin' },
-      pageHead('Admin paneli', 'Sifarişlərin statusunu dəyiş, UC və Delta Coin qiymətlərini və kataloqu idarə et.'),
-      h('div', { class: 'container' }, tabs, current[3]())),
+      pageHead('Admin paneli', 'Bütün sifarişləri bir siyahıda gör, üstünə klikləyib öz bölməsində idarə et. UC və Delta Coin qiymətləri və kataloq da buradadır.'),
+      h('div', { class: 'container' }, tabs, current[3](query))),
   };
 }
