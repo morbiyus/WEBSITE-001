@@ -131,7 +131,7 @@ p { max-width: 70ch; }
 }
 @keyframes intro-failsafe { to { visibility: hidden; } }
 @media (scripting: none) { .intro { display: none; } }
-.intro.is-open { opacity: 0; pointer-events: none; }
+.intro.is-open { opacity: 0; } /* still catches the tap that skipped it, or a button underneath would get it */
 .intro-sign { width: min(800px, 88vw); height: auto; transition: transform 700ms var(--ease-out); }
 .intro.is-open .intro-sign { transform: scale(1.035); }
 .intro-stroke { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
@@ -871,7 +871,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 
 /* Snake: a terrarium drawn on a canvas (js/games/snake.js, img/snake); its walnut frame is in the picture. */
 .snake-board {
-  position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 3px;
+  position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 3px; scroll-margin-bottom: 16px;
   background: #2B231B;
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5), 0 36px 60px -28px rgba(0, 0, 0, 0.95);
   touch-action: none;
@@ -888,7 +888,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .swatches { display: flex; gap: 10px; }
 /* Each colour is a piece of the real skin (img/snake/numune.webp: four in a row). */
 .swatch {
-  width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%;
   background: #3A2E22 url('/img/snake/numune.webp') 0 0 / 400% 100% no-repeat;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 3px 6px rgba(0, 0, 0, 0.45);
   transition: transform 180ms var(--ease-out);
@@ -898,7 +898,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .swatch-blue { background-position: 33.333% 0; }
 .swatch-red { background-position: 66.667% 0; }
 .swatch-green { background-position: 100% 0; }
-.dpad { display: none; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 8px; }
+.dpad { display: none; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(2, 56px); gap: 8px; scroll-margin-bottom: 16px; }
 .dpad-btn {
   border: 1px solid var(--line-2); border-radius: 10px; font-size: 1.25rem; color: var(--gold-hi);
   background: #17110B; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
@@ -922,7 +922,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
   background: linear-gradient(#EED28A, #A8842C);
   transition: transform 1s linear;
 }
-.clicker-target { position: absolute; z-index: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.clicker-target { position: absolute; z-index: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .clicker-shadow, .clicker-medal, .clicker-turn { position: absolute; pointer-events: none; background: no-repeat center / 100% 100%; }
 .clicker-shadow { inset: -25%; background-image: url('/img/clicker/kolge.webp'); transition: transform 160ms var(--ease-out), opacity 160ms ease; }
 .clicker-medal {
@@ -1273,7 +1273,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .nard-svg .ck, .nard-svg .off-slab { transform-box: fill-box; transform-origin: center; }
 .nard-svg .is-flying { filter: drop-shadow(8px 14px 7px rgba(0, 0, 0, 0.45)); }
 /* The dice cup: hold to shake, let go to throw. */
-.nard-cup { touch-action: none; }
+.nard-cup { display: block; touch-action: none; } /* block: an inline element ignores touch-action, and the page scrolls away */
 .nard-cup.is-mine { cursor: grab; outline: none; }
 .nard-cup.is-mine.is-held { cursor: grabbing; }
 .nard-cup.is-ghost { pointer-events: none; }
@@ -1829,8 +1829,9 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
 @media (max-width: 900px) {
   .uc-shop { grid-template-columns: 1fr; }
   .uc-side { position: static; }
+  .uc-bar-box { position: sticky; bottom: 12px; z-index: 5; }
   .uc-cart-bar {
-    position: sticky; bottom: 12px; z-index: 5; margin-top: 18px;
+    margin-top: 18px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 10px 10px 10px 16px; font-size: 0.9375rem;
     background: rgba(13, 11, 9, 0.94); box-shadow: inset 0 0 0 1px var(--gold-lo), 0 18px 40px rgba(0, 0, 0, 0.6);

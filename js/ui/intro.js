@@ -93,6 +93,6 @@ export async function playIntro(root = document.getElementById('intro')) {
   over = true;
   SKIP.forEach((type) => window.removeEventListener(type, skip));
   root.classList.add('is-open');
-  if (!calm()) await wait(600);
+  await wait(calm() ? 400 : 600); // until the tap that skipped it is over
   root.remove();
 }

@@ -586,6 +586,8 @@ export function mountSnake(root) {
     prev = snake.map((p) => ({ ...p }));
     stepAt = performance.now();
     startBtn.textContent = 'Dayandır';
+    // The whole board (on phones with the arrow buttons) has to be on the screen.
+    (pad.offsetHeight ? pad : board).scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' });
     timer = setInterval(step, TICK_MS);
   }
 
