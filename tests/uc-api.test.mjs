@@ -254,6 +254,20 @@ test('migration 008 keeps UC orders closed to direct API access and gates every 
   for (const fn of ['admin_uc_list_orders', 'admin_uc_set_status', 'admin_uc_save_package']) {
     assert.ok(!new RegExp(`grant execute on function public\\.${fn}\\([^)]*\\) to anon`).test(sql), `${fn} is not for anon`);
   }
-  // 30% over the PrisonShop.az price, as the seller asked.
-  assert.match(sql, /round\(source_price \* 1\.30, 2\)/);
+});
+
+test('migration 011 sets every price to Midasbuy plus 20%, and no package is dearer than its parts', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/011_uc_prices_midasbuy.sql', import.meta.url), 'utf8');
+  assert.match(sql, /price = round\(m\.usd \* 1\.70 \* 1\.20, 2\)/);
+  const usd = {};
+  for (const [, uc, a, op, b] of sql.matchAll(/\((\d+), (\d+\.\d+)(?: ([*+]) (\d[\d.]*))?\)/g)) {
+    usd[uc] = op === '*' ? a * b : Number(a) + Number(b || 0);
+  }
+  assert.deepEqual(Object.keys(usd).map(Number), [60, 120, 180, 325, 385, 660, 720, 985, 1320, 1800, 3850, 8100]);
+  const price = Object.fromEntries(Object.entries(usd).map(([uc, d]) => [uc, Math.round(Math.round(d * 100) * 1.7 * 1.2 + 1e-6) / 100]));
+  assert.deepEqual(price, {
+    60: 1.82, 120: 3.63, 180: 5.45, 325: 9.16, 385: 10.98, 660: 18.34, 720: 20.16, 985: 27.5, 1320: 36.68, 1800: 45.88, 3850: 91.78, 8100: 183.58,
+  });
+  const amounts = Object.keys(price).map(Number);
+  for (const a of amounts) for (const b of amounts) if (price[a + b]) assert.ok(price[a + b] <= price[a] + price[b] + 1e-9, `${a + b} UC against ${a} + ${b}`);
 });

@@ -83,8 +83,8 @@ const toNumber = (value) => {
   const n = Number(String(value).trim().replace(',', '.'));
   return String(value).trim() && Number.isFinite(n) ? n : null;
 };
-/** 30% over the PrisonShop.az price, in whole qəpik (same rounding as the database). */
-const plus30 = (source) => Math.round((Math.round(source * 100) * 130) / 100) / 100;
+/** 20% over the source price (Midasbuy, in AZN), in whole qəpik. */
+const plus20 = (source) => Math.round((Math.round(source * 100) * 120) / 100) / 100;
 
 function copyButton(text, label) {
   return h('button', {
@@ -170,7 +170,7 @@ function ucPriceRow(p, onSaved) {
   const name = `${p.uc} UC`;
   const price = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: satış qiyməti, AZN` });
   price.value = p.price.toFixed(2);
-  const source = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: PrisonShop.az qiyməti, AZN` });
+  const source = h('input', { class: 'uc-price-input', inputmode: 'decimal', 'aria-label': `${name}: mənbə qiyməti, AZN` });
   source.value = p.sourcePrice === null ? '' : p.sourcePrice.toFixed(2);
   const active = h('input', { type: 'checkbox', class: 'uc-price-check', 'aria-label': `${name} satışdadır`, checked: p.isActive });
   const markup = h('span', { class: 'uc-markup' });
@@ -199,17 +199,17 @@ function ucPriceRow(p, onSaved) {
     h('td', null, source),
     h('td', null, h('div', { class: 'uc-price-cell' }, price,
       h('button', {
-        type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': `${name}: PrisonShop qiymətinin 30% artığını yaz`,
+        type: 'button', class: 'btn btn-quiet btn-small', 'aria-label': `${name}: mənbə qiymətinin 20% artığını yaz`,
         onClick: () => {
           const b = toNumber(source.value);
           if (!b) {
-            toast('Əvvəlcə PrisonShop.az qiymətini yazın.', { tone: 'error' });
+            toast('Əvvəlcə mənbə qiymətini yazın.', { tone: 'error' });
             return;
           }
-          price.value = plus30(b).toFixed(2);
+          price.value = plus20(b).toFixed(2);
           showMarkup();
         },
-      }, '+30%'))),
+      }, '+20%'))),
     h('td', null, markup),
     h('td', null, active),
     h('td', null, save));
@@ -217,11 +217,11 @@ function ucPriceRow(p, onSaved) {
 
 function ucNewPackageForm(onSaved) {
   const uc = h('input', { id: 'ucn-uc', inputmode: 'numeric', required: true, placeholder: '660' });
-  const source = h('input', { id: 'ucn-src', inputmode: 'decimal', placeholder: '16.76' });
-  const price = h('input', { id: 'ucn-price', inputmode: 'decimal', required: true, placeholder: '21.79' });
+  const source = h('input', { id: 'ucn-src', inputmode: 'decimal', placeholder: '15.28' });
+  const price = h('input', { id: 'ucn-price', inputmode: 'decimal', required: true, placeholder: '18.34' });
   source.addEventListener('input', () => {
     const b = toNumber(source.value);
-    if (b) price.value = plus30(b).toFixed(2);
+    if (b) price.value = plus20(b).toFixed(2);
   });
   const save = h('button', { type: 'submit', class: 'btn btn-primary' }, 'Paket əlavə et');
   return h('form', {
@@ -248,9 +248,9 @@ function ucNewPackageForm(onSaved) {
   h('h2', { class: 'uc-admin-subtitle' }, 'Yeni paket'),
   h('div', { class: 'form-grid' },
     h('div', { class: 'field' }, h('label', { for: 'ucn-uc' }, 'UC miqdarı'), uc),
-    h('div', { class: 'field' }, h('label', { for: 'ucn-src' }, 'PrisonShop.az qiyməti (AZN)'), source),
+    h('div', { class: 'field' }, h('label', { for: 'ucn-src' }, 'Mənbə qiyməti (AZN)'), source),
     h('div', { class: 'field' }, h('label', { for: 'ucn-price' }, 'Satış qiyməti (AZN)'), price,
-      h('p', { class: 'field-hint' }, 'PrisonShop qiymətini yazanda 30% artığı avtomatik hesablanır.'))),
+      h('p', { class: 'field-hint' }, 'Mənbə Midasbuy qiymətidir: dolları 1,70-ə vurun. 20% artığı avtomatik hesablanır.'))),
   h('div', { class: 'form-actions' }, save));
 }
 
@@ -262,10 +262,10 @@ function ucPricesPanel() {
       const data = await get('/api/admin?view=uc-packages');
       const packages = data.packages || [];
       holder.replaceChildren(
-        h('p', { class: 'hint uc-admin-hint' }, 'Müştəri yalnız satış qiymətini görür. "+30%" PrisonShop.az qiymətinin 30% artığını yazır; sonra sətirdə "Yadda saxla" düyməsini basın. Satışda olmayan paket UC səhifəsində görünmür.'),
+        h('p', { class: 'hint uc-admin-hint' }, 'Müştəri yalnız satış qiymətini görür. Mənbə qiyməti Midasbuy qiymətidir (dollar × 1,70); 10 UC orada satılmır. "+20%" mənbə qiymətinin 20% artığını yazır; sonra sətirdə "Yadda saxla" düyməsini basın. Satışda olmayan paket UC səhifəsində görünmür.'),
         packages.length
           ? h('div', { class: 'admin-table-wrap' }, h('table', { class: 'admin-table uc-price-table' },
-            h('thead', null, h('tr', null, ['Paket', 'PrisonShop.az', 'Satış qiyməti', 'Fərq', 'Satışda', ''].map((t) => h('th', { scope: 'col' }, t)))),
+            h('thead', null, h('tr', null, ['Paket', 'Mənbə qiyməti', 'Satış qiyməti', 'Fərq', 'Satışda', ''].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, packages.map((p) => ucPriceRow(p, load)))))
           : emptyState('UC paketi yoxdur', 'Aşağıdan ilk paketi əlavə edin.'),
         ucNewPackageForm(load));

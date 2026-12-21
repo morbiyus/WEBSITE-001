@@ -101,6 +101,7 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
   - `006_domino_variants_text.sql` — Domino-nun iki növü üçün kataloq mətni.
   - `007_human_anatomy_game.sql` — Human Anatomy AZE məhsulu (yalnız kataloq, sxem dəyişmir).
   - `010_nerd_variants_text.sql` — Nərd-in iki növü (uzun və qısa) üçün kataloq mətni.
+  - `011_uc_prices_midasbuy.sql` — UC qiymətləri: Midasbuy (Azərbaycan) qiyməti + 20 %.
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 
