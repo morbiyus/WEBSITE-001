@@ -40,7 +40,7 @@ void surface(int id, vec3 p, vec3 rd, inout vec3 n, inout Mat m) {
       { at: [-13, 9, -20], look: [0, 0, -4], size: [5, 5], color: [1, 0.9, 0.78], power: 6 },
     ],
     ground: { mode: 'solid', y: 0 }, opaque: true,
-    bake: 160, bounces: 5, spp: 240, clamp: 3, clean: 3, cleanPower: 0.4, film: { exposure: 1.35, contrast: 0.2, vignette: 0.35 },
+    bake: 160, bounces: 5, spp: 260, clamp: 3, clean: 3, cleanPower: 0.4, film: { exposure: 1.35, contrast: 0.2, vignette: 0.35 },
   },
   images: [{ name: 'cover', file: 'img/covers/deniz-doyusu.jpg', w: 720, h: 960, quality: 0.86 }],
 };
