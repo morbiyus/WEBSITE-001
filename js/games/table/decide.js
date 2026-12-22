@@ -6,6 +6,8 @@ import * as nard from '../../engines/nard.js';
 import { chooseTurn, LEVELS as NARD } from '../../engines/nard-ai.js';
 import * as domino from '../../engines/domino.js';
 import { chooseMove as dominoMove, LEVELS as DOMINO } from '../../engines/domino-ai.js';
+import * as sea from '../../engines/sea.js';
+import { chooseShot, LEVELS as SEA } from '../../engines/sea-ai.js';
 
 /** Returns a move in the registry's format, or null when there is none. */
 export function decide(game, state, level, seat) {
@@ -20,6 +22,12 @@ export function decide(game, state, level, seat) {
   }
   if (game === 'domino') {
     return dominoMove(domino.deserialize(state), seat, DOMINO[level] || DOMINO.medium);
+  }
+  if (game === 'deniz-doyusu') {
+    const view = sea.viewFor(state, seat); // its own view: the player's ships are not in it
+    if (view.phase === 'place') return { type: 'place', ships: sea.randomFleet() };
+    const cell = chooseShot(view, SEA[level] || SEA.medium);
+    return cell === null ? null : { type: 'fire', cell };
   }
   return null;
 }

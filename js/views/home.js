@@ -63,6 +63,7 @@ const TABLE_GAMES = [
   ['sahmat', 'Şahmat', 'Klassik qaydalar, üç çətinlik səviyyəsi.'],
   ['nerd', 'Nərd', 'Uzun və qısa nərd: zəri qabla at, daşları evə gətir.'],
   ['domino', 'Domino', 'Altılıq domino, 101 xala qədər.'],
+  ['deniz-doyusu', 'Dəniz döyüşü', 'Gəmilərini gizlət, rəqibin gəmilərini vuraraq tap.'],
 ];
 
 function tableGamesSection(cleanups) {
@@ -72,7 +73,7 @@ function tableGamesSection(cleanups) {
       h('div', { class: 'tg-body' },
         h('h3', { class: 'tg-title' }, title),
         h('p', { class: 'tg-text' }, text),
-        h('p', { class: 'tg-modes' }, 'Kompüterə qarşı və ya dostunla onlayn')));
+        h('p', { class: 'tg-modes' }, 'Kompüterə qarşı, bir cihazda iki nəfər və ya onlayn')));
     cleanups.push(tilt(card, card, { max: 7 }));
     return card;
   });

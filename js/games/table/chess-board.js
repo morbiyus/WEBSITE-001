@@ -1,6 +1,6 @@
 // VAZEDGAME — Şahmat board: click (or Enter) a piece, then a highlighted square.
-// Arrow keys move between squares. The board turns around for black. The board
-// and the pieces are pictures (img/chess/) taken by one camera that looks down
+// Arrow keys move between squares. The board turns so that ctx.side sits at the
+// bottom. The board and the pieces are pictures (img/chess/) taken by one camera that looks down
 // at 53 degrees: the lower rows stand in front and are painted last.
 import { h } from '../../lib/dom.js';
 import * as chess from '../../engines/chess.js';
@@ -245,8 +245,10 @@ export function createChessBoard({ onMove }) {
     side,
     render(view, c) {
       ctx = c;
-      const flip = c.you === 1;
-      if (flipped !== flip) {
+      const flip = (c.side ?? c.you) === 1;
+      const turned = flipped !== flip;
+      const focused = turned && grid.contains(document.activeElement);
+      if (turned) {
         build(flip);
         focusName = flip ? 'e7' : 'e2';
       }
@@ -260,6 +262,7 @@ export function createChessBoard({ onMove }) {
       if (!legal.length) selected = null;
       promo.hidden = true;
       paint(slides);
+      if (focused) squares.get(focusName).focus({ preventScroll: true });
       renderMoves(view.moves || []);
       return landing;
     },

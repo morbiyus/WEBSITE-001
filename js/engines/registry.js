@@ -1,4 +1,4 @@
-// VAZEDGAME — one interface over the three board games, used by the online
+// VAZEDGAME — one interface over the four board games, used by the online
 // room API (server-authoritative) and by the browser.
 //
 //   create(rng, options)       → full state (may contain hidden information);
@@ -6,14 +6,19 @@
 //                                and nərd ('uzun' | 'qisa')
 //   options(state)             → (optional) the options a rematch keeps
 //   view(state, p)             → what player p (0 = host, 1 = guest) may see
-//   turn(state)                → index of the player to move, or null when over
+//   turn(state)                → index of the player to move, 'either' when both
+//                                may act, or null when over
 //   apply(state, p, move, rng) → new state, or null if the move is illegal
 //   outcome(state)             → null | { winner: 0|1|null, reason, points }
+//   hidden(state)              → (optional) true while the players must not see
+//                                each other's side: two people at one device
+//                                then hand it over behind a closed screen
 //
 // `rng` returns a float in [0, 1); the server passes a crypto-backed one.
 import * as chess from './chess.js';
 import * as nard from './nard.js';
 import * as domino from './domino.js';
+import * as sea from './sea.js';
 
 const dieFrom = (rng) => () => [1 + Math.floor(rng() * 6), 1 + Math.floor(rng() * 6)];
 
@@ -87,6 +92,10 @@ const nardGame = {
 
 const dominoGame = {
   title: 'Domino',
+  /** Between rounds all tiles lie open. */
+  hidden(state) {
+    return state.winner === null && !state.roundResult;
+  },
   create(rng, { variant } = {}) {
     return domino.serialize(domino.newGame(rng, domino.VARIANTS.includes(variant) ? variant : '101'));
   },
@@ -116,5 +125,27 @@ const dominoGame = {
   },
 };
 
-export const GAMES = { sahmat: chessGame, nerd: nardGame, domino: dominoGame };
+const seaGame = {
+  title: 'Dəniz döyüşü',
+  hidden(state) {
+    return state.winner === null;
+  },
+  create() {
+    return sea.newGame();
+  },
+  view(state, p) {
+    return sea.viewFor(state, p);
+  },
+  turn(state) {
+    return sea.toMove(state);
+  },
+  apply(state, p, move, rng) {
+    return sea.play(state, p, move, rng);
+  },
+  outcome(state) {
+    return state.winner === null ? null : { winner: state.winner, reason: 'fleet', points: 1 };
+  },
+};
+
+export const GAMES = { sahmat: chessGame, nerd: nardGame, domino: dominoGame, 'deniz-doyusu': seaGame };
 export const GAME_IDS = Object.keys(GAMES);

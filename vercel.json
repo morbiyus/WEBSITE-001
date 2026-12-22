@@ -166,6 +166,10 @@
       "dest": "/pages/sahmat-oyna"
     },
     {
+      "src": "/deniz-doyusu-oyna",
+      "dest": "/pages/deniz-doyusu-oyna"
+    },
+    {
       "src": "/(.*)",
       "dest": "/$1"
     }

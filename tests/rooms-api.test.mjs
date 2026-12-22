@@ -126,6 +126,39 @@ test('rooms: domino view hides the opponent hand and the boneyard', async () => 
   assert.equal(res.body.room.state.opponentCount, 7);
 });
 
+test('rooms: sea battle — both place in any order, a view never shows the other fleet, a hit keeps the turn', async () => {
+  let row = roomRow('deniz-doyusu');
+  fetchMock = mockFetch({
+    'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: row }),
+    'POST /rest/v1/rpc/game_room_save': ({ body }) => { row = { ...row, state: body.p_state, status: body.p_status, result: body.p_result ?? null, version: row.version + 1 }; return { status: 200, body: row }; },
+  });
+  const move = (cookie, m) => run(rooms, { body: { action: 'move', id: ROOM_ID, version: row.version, move: m }, cookie });
+  const ship = (r, c, len) => ({ r, c, len, v: false });
+  const fleet = [ship(0, 0, 4), ship(0, 5, 3), ship(2, 0, 3), ship(2, 4, 2), ship(2, 7, 2), ship(4, 0, 2), ship(4, 3, 1), ship(4, 5, 1), ship(4, 7, 1), ship(4, 9, 1)];
+
+  const bad = await move(guestCookie, { type: 'place', ships: fleet.slice(1) });
+  assert.equal(bad.body.code, 'INVALID_MOVE');
+  const guest = await move(guestCookie, { type: 'place', ships: fleet });
+  assert.equal(guest.statusCode, 200, 'the guest may be ready first');
+  assert.equal(guest.body.room.turn, 0);
+  const waiting = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}`, cookie: hostCookie });
+  assert.ok(!JSON.stringify(waiting.body).includes('"len"'), 'the guest\'s ships are not sent to the host');
+  await move(hostCookie, { type: 'place', ships: fleet });
+  const first = row.state.turn;
+  assert.ok(first === 0 || first === 1, 'the server draws who shoots first');
+  const shooter = first === 0 ? hostCookie : guestCookie;
+  const other = first === 0 ? guestCookie : hostCookie;
+  assert.equal((await move(other, { type: 'fire', cell: 0 })).body.code, 'NOT_YOUR_TURN');
+  const hit = await move(shooter, { type: 'fire', cell: 0 });
+  assert.equal(hit.body.room.yourTurn, true, 'a hit: once more');
+  assert.equal((await move(shooter, { type: 'fire', cell: 0 })).body.code, 'INVALID_MOVE', 'the same square twice');
+  const miss = await move(shooter, { type: 'fire', cell: 99 });
+  assert.equal(miss.body.room.yourTurn, false);
+  const { fleet: own, ...rest } = miss.body.room.state;
+  assert.deepEqual(own, fleet);
+  assert.ok(!JSON.stringify(rest).includes('"len"'), 'a ship that is hit but not sunk stays hidden');
+});
+
 test('rooms: poll with the current version is a cheap no-change answer', async () => {
   fetchMock = mockFetch({ 'POST /rest/v1/rpc/game_room_get': () => ({ status: 200, body: roomRow('nerd') }) });
   const same = await run(rooms, { method: 'GET', url: `/api/rooms?id=${ROOM_ID}&v=3`, cookie: hostCookie });

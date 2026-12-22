@@ -21,12 +21,12 @@ function ordersList(orders) {
       statusBadge(o.status)))));
 }
 
-const GAME_TITLES = { sahmat: 'Şahmat', nerd: 'Nərd', domino: 'Domino' };
+const GAME_TITLES = { sahmat: 'Şahmat', nerd: 'Nərd', domino: 'Domino', 'deniz-doyusu': 'Dəniz döyüşü' };
 const ROOM_STATUS = { waiting: 'Rəqib gözlənilir', playing: 'Davam edir', finished: 'Bitib' };
 
 function gamesList(rooms) {
   if (!rooms.length) {
-    return emptyState('Onlayn oyunun yoxdur', 'Şahmat, nərd və ya domino üçün otaq yarat və dostunu dəvət et.',
+    return emptyState('Onlayn oyunun yoxdur', 'Şahmat, nərd, domino və ya dəniz döyüşü üçün otaq yarat və dostunu dəvət et.',
       h('a', { class: 'btn btn-ghost', href: '#/oyna/sahmat' }, 'Şahmata başla'));
   }
   return h('ul', { class: 'game-list' }, rooms.map((r) => h('li', null,

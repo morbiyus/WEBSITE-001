@@ -424,7 +424,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 }
 
 /* ---------- table games on the home page ---------- */
-.table-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2.4vw, 32px); perspective: 1600px; }
+.table-games { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 1.8vw, 26px); perspective: 1600px; }
 .tg-card {
   position: relative; display: flex; flex-direction: column;
   background: var(--onyx); text-decoration: none;
@@ -1048,7 +1048,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .memory-card:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 
 /* =====================================================================
-   Table games: Şahmat, Nərd, Domino
+   Table games: Şahmat, Nərd, Domino, Dəniz döyüşü
    ===================================================================== */
 .page-table .play-head { margin-bottom: 28px; }
 .game-table { max-width: none; justify-items: stretch; }
@@ -1063,7 +1063,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 }
 
 /* mode picker */
-.mode-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2.4vw, 28px); }
+.mode-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); }
 .mode-notice { grid-column: 1 / -1; margin: 0; }
 .variant-pick {
   grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 32px;
@@ -1083,6 +1083,8 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .mode-card h2 { font-size: clamp(1.5rem, 1vw + 1.15rem, 2rem); }
 .mode-text { color: var(--mist); }
 .mode-form { display: grid; gap: 18px; }
+.duo-names { display: grid; gap: 12px; }
+.duo-names .field + .field { margin-top: 0; }
 .segmented-field { border: 0; padding: 0; display: grid; gap: 8px; }
 .segmented-field legend { font-size: 0.875rem; font-weight: 560; margin-bottom: 8px; padding: 0; }
 .segmented-field .segmented { justify-self: start; }
@@ -1130,6 +1132,21 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
   animation: overlay-in 360ms ease-out both;
 }
 @keyframes overlay-in { from { opacity: 0; } }
+/* Two people at one device: closed between their turns, so that nobody sees the other's side. */
+.board-wrap { scroll-margin-top: calc(var(--header-h) + 12px); }
+.board-wrap.is-curtained { min-height: 440px; }
+.board-wrap.is-curtained .board-shell { visibility: hidden; }
+.curtain {
+  position: absolute; inset: 0; z-index: 4; scroll-margin-top: calc(var(--header-h) + 12px);
+  display: grid; align-content: center; justify-items: center; gap: 12px; padding: 32px 20px; text-align: center;
+  background: radial-gradient(ellipse at 50% 30%, rgba(212, 175, 55, 0.13), transparent 62%), linear-gradient(180deg, var(--onyx-2), var(--black));
+  box-shadow: inset 0 0 0 1px var(--gold-lo);
+}
+.curtain-mark { width: 92px; height: 80px; margin-bottom: 6px; }
+.curtain-turn { color: var(--mist); }
+.curtain-name { font-size: clamp(2rem, 4vw, 3.25rem); font-stretch: 125%; font-weight: 280; line-height: 1.05; overflow-wrap: anywhere; }
+.curtain .mode-text { max-width: 34ch; }
+.curtain .btn { margin-top: 12px; }
 .result-card {
   display: grid; justify-items: center; gap: 12px; text-align: center; max-width: 420px;
   padding: 32px 28px;
@@ -1157,7 +1174,7 @@ h3 { font-size: 1.1875rem; font-stretch: 108%; font-weight: 560; line-height: 1.
 .player-mark { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); box-shadow: inset 0 0 0 1px var(--gold-lo); }
 .seat-sahmat-0, .seat-nerd-0 { background: var(--ivory); }
 .seat-sahmat-1, .seat-nerd-1 { background: #1A1612; box-shadow: inset 0 0 0 1.5px var(--gold); }
-.seat-domino-1 { background: var(--line-2); }
+.seat-domino-1, .seat-deniz-doyusu-1 { background: var(--line-2); }
 .table-status { font-size: 1.0625rem; font-weight: 520; }
 .table-status.is-your-turn { color: var(--gold-hi); }
 .turn-timer { font-size: 0.9375rem; color: var(--mist); font-variant-numeric: tabular-nums; }
@@ -1869,8 +1886,111 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .uc-promo-coins { width: 104px; height: 90px; }
 }
 
+/* ---------- Dəniz döyüşü ---------- */
+/* The sea is one picture (img/deniz/lovhe.webp, 11.8 squares wide): ten squares of
+   water in a frame of 0.9 square, which is 7.627% of it. */
+.sea-board {
+  display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr); gap: 14px clamp(16px, 2.4vw, 32px); align-items: start;
+  max-width: 960px; margin-inline: auto;
+}
+.sea-board.is-placing { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.sea-board.is-waiting { grid-template-columns: minmax(0, 560px); justify-content: center; }
+.sea-field { min-width: 0; }
+/* The larger sea stands on the left; the words go under what is on the right. */
+.sea-field.is-target, .is-placing .sea-field.is-own { grid-row: 1 / span 2; }
+.sea-board { grid-template-rows: auto 1fr; }
+.sea-caption { margin-bottom: 8px; font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sea-field.is-target .sea-caption { transition: color 300ms ease; }
+.sea-field.is-target.is-active .sea-caption { color: var(--gold-hi); }
+.sea-frame {
+  position: relative; aspect-ratio: 1; container-type: inline-size; border-radius: 1.4%;
+  background: #24506B url('/img/deniz/lovhe.webp') center / 100% 100%;
+  box-shadow: 0 2px 0 #1C1009, 0 5px 0 #140B06, 0 18px 22px rgba(0, 0, 0, 0.5), 0 40px 50px rgba(0, 0, 0, 0.6);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.sea-water { position: absolute; inset: 7.627%; }
+.sea-ships, .sea-fx { position: absolute; inset: 0; pointer-events: none; }
+.sea-grid { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(10, minmax(0, 1fr)); }
+.sea-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.sea-coords {
+  position: absolute; display: grid; place-items: center; color: #CDB98F; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.75);
+  font-size: clamp(0.5rem, 3cqw, 0.9375rem); font-weight: 560; line-height: 1;
+}
+.sea-coords.is-top { left: 7.627%; right: 7.627%; top: 0; height: 7.2%; grid-template-columns: repeat(10, 1fr); }
+.sea-coords.is-left { top: 7.627%; bottom: 7.627%; left: 0; width: 7.2%; grid-template-rows: repeat(10, 1fr); }
+.sea-ship { position: absolute; max-width: none; transition: filter 400ms ease; }
+.sea-ship.is-sunk { filter: brightness(0.5) saturate(0.5) contrast(1.1); }
+.sea-ship.is-revealed { opacity: 0.92; }
+.sea-field.is-target .sea-ship { animation: ship-rise 520ms var(--ease-out); }
+@keyframes ship-rise { from { opacity: 0; transform: scale(0.9); } }
+.sea-cell { position: relative; min-width: 0; padding: 0; border: 0; background: none; cursor: default; }
+.sea-cell::before, .sea-cell::after { position: absolute; inset: 0; pointer-events: none; }
+/* A peg stands where a shot fell: ivory in the water, red on a ship. */
+.sea-cell.is-miss::before, .sea-cell.is-hit::before { content: ''; background: center / 100% 100% no-repeat; }
+.sea-cell.is-miss::before { background-image: url('/img/deniz/bos.webp'); }
+.sea-cell.is-hit::before { background-image: url('/img/deniz/vurdu.webp'); }
+.sea-cell.is-fresh::before { animation: peg-in 300ms var(--ease-out); }
+@keyframes peg-in { from { transform: scale(1.7); opacity: 0; } }
+.sea-cell.is-closed::before { content: ''; inset: 41%; border-radius: 50%; background: rgba(232, 222, 200, 0.42); }
+.sea-cell.is-last::after { content: ''; box-shadow: inset 0 0 0 2px rgba(245, 228, 160, 0.75); }
+.sea-cell.is-aimed::after { content: ''; box-shadow: inset 0 0 0 2px var(--gold-hi); background: rgba(212, 175, 55, 0.28); }
+.sea-cell.is-open { cursor: crosshair; }
+@media (hover: hover) {
+  .sea-cell.is-open:hover::after {
+    content: ''; box-shadow: inset 0 0 0 2px var(--gold-hi);
+    background: linear-gradient(var(--gold-hi), var(--gold-hi)) center / 40% 2px no-repeat, linear-gradient(var(--gold-hi), var(--gold-hi)) center / 2px 40% no-repeat, rgba(212, 175, 55, 0.16);
+  }
+}
+.sea-cell:focus-visible { outline: 3px solid var(--ivory); outline-offset: -3px; z-index: 1; }
+.sea-shell { position: absolute; width: 5%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #A9A49A, #38332D 46%, #0C0A08); }
+.sea-splash, .sea-fire { position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; }
+.sea-splash { background: radial-gradient(circle, transparent 38%, rgba(226, 240, 246, 0.85) 46%, transparent 56%, rgba(196, 224, 236, 0.4) 64%, transparent 70%); }
+.sea-fire { background: radial-gradient(circle, #FFF3C4 0 12%, #FFB03A 26%, rgba(214, 72, 22, 0.85) 42%, rgba(60, 24, 14, 0.4) 58%, transparent 70%); }
+.sea-hint { position: relative; min-height: 1.5em; padding-top: 10px; color: var(--gold-hi); } /* positioned: above the shadow of the sea */
+.is-waiting .sea-hint { text-align: center; }
+/* hiding the fleet */
+.sea-board.is-placing .sea-cell { cursor: pointer; }
+.sea-board.is-placing .sea-cell.is-ship { cursor: grab; touch-action: none; } /* elsewhere on the sea a finger still scrolls the page */
+.sea-board.is-dragging, .sea-board.is-dragging .sea-cell { cursor: grabbing; }
+.sea-ship.is-ghost { opacity: 0.85; }
+.sea-slot { position: absolute; border-radius: 4px; box-shadow: inset 0 0 0 2px #6FE3A0; background: rgba(111, 227, 160, 0.16); }
+.sea-slot.is-bad { box-shadow: inset 0 0 0 2px #FF7A66; background: rgba(214, 62, 40, 0.38); }
+.sea-drag { position: fixed; left: 0; top: 0; z-index: 60; max-width: none; pointer-events: none; }
+.sea-dock { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.sea-dock .sea-caption { margin-bottom: -8px; }
+.sea-dock-ships { display: flex; flex-wrap: wrap; gap: 8px; --sq: clamp(28px, 2.5vw, 34px); }
+.sea-dock-ship {
+  display: grid; place-items: center; height: calc(var(--sq) + 12px); padding: 0; border: 0; border-radius: 4px; cursor: grab; touch-action: none;
+  background: linear-gradient(180deg, #1F4A66, #17384F); box-shadow: inset 0 0 0 1px rgba(205, 185, 143, 0.35);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.sea-dock-ship.is-1 { width: calc(var(--sq) + 12px); }
+.sea-dock-ship.is-2 { width: calc(2 * var(--sq) + 12px); }
+.sea-dock-ship.is-3 { width: calc(3 * var(--sq) + 12px); }
+.sea-dock-ship.is-4 { width: calc(4 * var(--sq) + 12px); }
+.sea-dock-ship img { width: calc(100% - 12px + var(--sq) / 2); max-width: none; height: auto; pointer-events: none; }
+.sea-dock-ship:hover { box-shadow: inset 0 0 0 1px var(--gold); }
+.sea-dock-ship.is-picked { box-shadow: inset 0 0 0 2px var(--gold-hi), 0 0 14px rgba(212, 175, 55, 0.35); }
+.sea-dock-ship.is-down { cursor: default; background: none; box-shadow: inset 0 0 0 1px var(--line); }
+.sea-dock-ship.is-down img { opacity: 0; }
+.sea-dock-ship:focus-visible { outline: 2px solid var(--ivory); outline-offset: 2px; }
+.sea-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.sea-ready { justify-self: stretch; }
+.sea-ready.is-ready:enabled { animation: ready-glow 1600ms ease-in-out infinite; }
+/* side panel */
+.sea-rosters { display: grid; gap: 14px; }
+.sea-roster { display: grid; gap: 6px; }
+.sea-roster p { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9375rem; font-weight: 520; }
+.sea-roster p span { color: var(--mist); font-weight: 400; }
+.sea-roster-ships { display: flex; flex-wrap: wrap; gap: 0 2px; margin: -2px -5px; }
+.sea-roster-ships img { height: 27px; width: auto; }
+.sea-roster-ships .is-sunk { filter: grayscale(1) brightness(0.42); }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1100px) {
+  .table-games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mode-card-online { grid-column: 1 / -1; }
   .table { grid-template-columns: 1fr; }
   .table-panel { position: static; }
   .anatomy { grid-template-columns: 1fr; }
@@ -1970,6 +2090,17 @@ button.dom-yard-tile:focus-visible { outline: 2px solid var(--gold-hi); outline-
   .anatomy-tool span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .anatomy-tool kbd { display: none; }
   .anatomy-actions .btn { flex: 1 1 auto; }
+  /* The opponent's sea fills the screen; your own lies under it, smaller. */
+  .sea-board, .sea-board.is-placing, .sea-board.is-waiting { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .sea-field.is-target, .is-placing .sea-field.is-own { grid-row: auto; }
+  .sea-board { grid-template-rows: none; }
+  .curtain { align-content: start; padding-top: 48px; }
+  .sea-hint { order: 1; padding-top: 4px; text-align: center; min-height: 3em; }
+  .sea-field.is-own { order: 2; }
+  .sea-board:not(.is-placing):not(.is-waiting) .sea-field.is-own { width: 72%; justify-self: center; }
+  .is-placing .sea-field.is-own { order: 0; }
+  .sea-dock { order: 2; }
+  .sea-dock-ships { --sq: 26px; gap: 6px; }
   .dom-tile { width: 40px; height: 80px; --ring: 12px; --ring-out: 7.2px; }
   .domino-board { --dom-long: 54px; --ring: 8.1px; --ring-out: 4.9px; border-width: 13px; border-image-width: 32.5px; }
   .dom-yard-tile { width: 22px; height: 44px; }

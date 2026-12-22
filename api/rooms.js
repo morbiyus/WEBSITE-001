@@ -1,5 +1,5 @@
 /**
- * VAZEDGAME — Online rooms for Şahmat, Nərd and Domino (two players).
+ * VAZEDGAME — Online rooms for Şahmat, Nərd, Domino and Dəniz döyüşü (two players).
  *
  * GET  /api/rooms?id=<uuid>[&v=<version>]   → room view, or { changed: false } if v is current
  * GET  /api/rooms?list=1                    → { rooms: [...] } my recent rooms
@@ -11,8 +11,8 @@
  *
  * The server is the referee: moves are validated with the same rules engines
  * the browser uses (js/engines), dice and tiles come from crypto randomness,
- * and each player only ever receives their own view (domino hands stay
- * hidden). Database access goes through functions that require
+ * and each player only ever receives their own view (domino hands and
+ * fleets stay hidden). Database access goes through functions that require
  * GAME_SERVER_SECRET, so a player cannot write the room directly.
  *
  * Nərd has a move clock: when the side to move does nothing for 2 minutes the
