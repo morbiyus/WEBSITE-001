@@ -73,13 +73,17 @@ export function createDominoBoard({ onMove }) {
   let view = null;
   let ctx = { you: 0, canMove: false };
   let picked = null;
+  // What each player saw last ({ round, variant, tiles, hand }): what is new to them stands out.
+  let seen = [null, null];
   let shownTiles = new Set();
   let shownHand = new Set();
-  let prevKnown = false; // the previous render was the same round
+  let prevKnown = false; // this player has seen the round before
   let lastDealSig = null;
   let lastScoreSig = null;
   let rulesVariant = null;
 
+  /** A player in words: by name when both sit at this device. */
+  const who = (seat) => (ctx.names ? ctx.names[seat] : seat === view.you ? 'Sən' : 'Rəqib');
   const layout = () => ({ chain: view.chain, house: view.house, arms: view.arms });
   const fits = (tile) => (view.lead ? (tile === view.lead ? ['any'] : []) : placements(layout(), tile));
   const myTurn = () => ctx.canMove && view && !view.roundResult && view.winner === null && view.turn === view.you;
@@ -280,7 +284,7 @@ export function createDominoBoard({ onMove }) {
   function paint() {
     opponent.replaceChildren(
       ...Array.from({ length: view.opponentCount }, () => h('span', { class: 'dom-back' }, dominoTile(0, 0, { vertical: true, back: true }))),
-      h('span', { class: 'dom-count' }, `Rəqib: ${view.opponentCount} daş`));
+      h('span', { class: 'dom-count' }, `${who(1 - view.you)}: ${view.opponentCount} daş`));
 
     paintTable(true);
 
@@ -333,7 +337,22 @@ export function createDominoBoard({ onMove }) {
     const you = view.you;
     let title;
     let text;
-    if (rr.reason === 'target') {
+    if (ctx.names && rr.winner !== null) {
+      const won = who(rr.winner);
+      const lost = who(1 - rr.winner);
+      if (rr.reason === 'target') {
+        title = `${won} ${view.target} xala çatdı`;
+        text = '';
+      } else if (view.variant === 'telefon') {
+        title = `${won} raundu qazandı: +${rr.points}`;
+        text = `${won} ${rr.reason === 'blocked' ? 'oyun bağlananda az xalla qaldı' : 'daşlarını bitirdi'}. Əldə qalan ${rr.raw} xal ${rr.points} kimi yazıldı.`;
+      } else {
+        title = `${won} raundu qazandı`;
+        text = rr.points === 0 && rr.raw > 0
+          ? `${lost}: əldə ${rr.raw} xal qaldı, amma ilk yazılış ən azı 13 olmalıdır: yazılmadı.`
+          : `${lost}: ${rr.points} xal yazıldı.`;
+      }
+    } else if (rr.reason === 'target') {
       title = rr.winner === you ? `${view.target} xala çatdın!` : `Rəqib ${view.target} xala çatdı`;
       text = '';
     } else if (view.variant === 'telefon') {
@@ -352,7 +371,7 @@ export function createDominoBoard({ onMove }) {
       h('p', { class: 'dom-round-title' }, title),
       text ? h('p', null, text) : null,
       h('div', { class: 'dom-reveal' },
-        h('span', { class: 'dom-reveal-label' }, 'Rəqibin daşları:'),
+        h('span', { class: 'dom-reveal-label' }, ctx.names ? `${who(1 - you)}, qalan daşlar:` : 'Rəqibin daşları:'),
         rr.hands[1 - you].length
           ? rr.hands[1 - you].map((t) => h('span', { class: 'dom-mini' }, dominoTile(...split(t))))
           : h('span', null, 'qalmadı')),
@@ -368,8 +387,7 @@ export function createDominoBoard({ onMove }) {
       ? `Telefon: ${view.target} xala birinci çatan qazanır.`
       : `101: yazılan xal cərimədir, ${view.target}-ə çatan uduzur.`;
     scores.replaceChildren(
-      h('div', null, h('dt', null, 'Sən'), h('dd', null, `${view.scores[view.you]} / ${view.target}`)),
-      h('div', null, h('dt', null, 'Rəqib'), h('dd', null, `${view.scores[1 - view.you]} / ${view.target}`)),
+      ...(ctx.names ? [0, 1] : [view.you, 1 - view.you]).map((p) => h('div', null, h('dt', null, who(p)), h('dd', null, `${view.scores[p]} / ${view.target}`))),
       h('div', null, h('dt', null, 'Raund'), h('dd', null, String(view.round))),
       h('div', null, h('dt', null, 'Bazar'), h('dd', null, `${view.boneyardCount} daş`)));
     if (rulesVariant !== view.variant) {
@@ -385,7 +403,7 @@ export function createDominoBoard({ onMove }) {
     if (!ls || sig === lastScoreSig) { lastScoreSig = sig; return; }
     lastScoreSig = sig;
     const pop = h('p', { class: ['dom-pop', ls.player === view.you ? 'is-mine' : 'is-theirs'], role: 'status' },
-      `${ls.player === view.you ? 'Sən' : 'Rəqib'}: +${ls.points}`);
+      `${who(ls.player)}: +${ls.points}`);
     el.appendChild(pop);
     setTimeout(() => pop.remove(), 1900);
   }
@@ -429,14 +447,16 @@ export function createDominoBoard({ onMove }) {
     el,
     side,
     render(v, c) {
-      const sameRound = view && view.round === v.round && view.variant === v.variant;
-      shownTiles = sameRound ? new Set(tableTiles()) : new Set();
-      shownHand = sameRound ? new Set(view.hand) : new Set();
-      prevKnown = Boolean(sameRound);
-      if (!sameRound) anchor = null;
+      const sameRound = (x) => Boolean(x) && x.round === v.round && x.variant === v.variant;
+      if (!sameRound(view)) anchor = null;
+      const known = sameRound(seen[v.you]) ? seen[v.you] : { tiles: [], hand: [] };
+      prevKnown = known === seen[v.you];
+      shownTiles = new Set(known.tiles);
+      shownHand = new Set(known.hand);
       view = v;
       ctx = c;
       picked = null;
+      seen[v.you] = { round: v.round, variant: v.variant, tiles: tableTiles(), hand: v.hand.slice() };
       paint();
       requestAnimationFrame(centerTable);
       popScore();
@@ -449,6 +469,12 @@ export function createDominoBoard({ onMove }) {
       }
       if (!fresh) lastDealSig = sig;
       return null;
+    },
+    describeOpen: () => 'Raund bitdi. Növbəti raundu başlat.',
+    /** Another game is about to be shown. */
+    reset() {
+      view = null;
+      seen = [null, null];
     },
   };
 }

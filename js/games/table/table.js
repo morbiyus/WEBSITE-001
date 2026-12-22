@@ -1,7 +1,13 @@
-// VAZEDGAME — the table around a board game: choose a mode (computer or a
-// friend online), play, see the result. The board itself comes from
-// chess-board.js, nard-board.js or domino-board.js; the rules from
-// js/engines (the same code the server uses to referee online games).
+// VAZEDGAME — the table around a board game: choose a mode (the computer, two
+// people at this device, or a friend online), play, see the result. The board
+// itself comes from chess-board.js, nard-board.js, domino-board.js or
+// sea-board.js; the rules from js/engines (the same code the server uses to
+// referee online games).
+//
+// A board is { el, side, render(view, ctx), ... }. ctx: `you` acts and it is
+// your view, `side` sits at the bottom, `names` are the two players' names when
+// both are at this device (else null), `canMove` and `canRound` say what may be
+// done now. render() returns a promise while it animates, or null.
 import { h, eagle } from '../../lib/dom.js';
 import { get, post } from '../../lib/api.js';
 import { whenSessionKnown } from '../../lib/guard.js';
@@ -9,12 +15,18 @@ import { toast } from '../../ui/toast.js';
 import { GAMES } from '../../engines/registry.js';
 import { think } from './ai.js';
 import { ensureDefs } from './art.js';
+import { DEFAULT_NAMES, NAME_MAX, cleanNames, drawText, duoResult, handOver } from './duo.js';
 
 const LEVELS = [['easy', 'Asan'], ['medium', 'Orta'], ['hard', 'Çətin']];
 const LEVEL_NAME = Object.fromEntries(LEVELS);
-const SEATS = { sahmat: ['ağ', 'qara'], nerd: ['ağ daşlar', 'qara daşlar'], domino: [null, null] };
+const SEATS = { sahmat: ['ağ', 'qara'], nerd: ['ağ daşlar', 'qara daşlar'], domino: [null, null], 'deniz-doyusu': [null, null] };
 const CLAIM_AFTER_MS = 3 * 60 * 1000 + 5000;
 const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
+const NAMES_KEY = 'vg_table_names';
+const TURNING_KEY = 'vg_table_turning';
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const motionOK = () => typeof Element.prototype.animate === 'function'
+  && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function readJson(key) {
   try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
@@ -45,15 +57,7 @@ function resultText(gameId, result, you) {
       ? `Növbəndə ${mins} dəqiqə ərzində gediş etmədin.`
       : `Rəqib növbəsində ${mins} dəqiqə ərzində gediş etmədi.`];
   }
-  if (result.winner === null) {
-    const draws = {
-      stalemate: 'Pat: hərəkət edə bilən fiqur qalmadı.',
-      material: 'Mat vermək üçün fiqur qalmadı.',
-      fifty: 'Son 50 gedişdə nə vurma, nə piyada gedişi oldu.',
-      repetition: 'Eyni mövqe üç dəfə təkrarlandı.',
-    };
-    return ['Heç-heçə', draws[result.reason] || 'Oyun bərabərliklə bitdi.'];
-  }
+  if (result.winner === null) return ['Heç-heçə', drawText(result.reason)];
   const detail = {
     checkmate: won ? 'Şah-mat verdin.' : 'Sənə şah-mat verildi.',
     resign: won ? 'Rəqib təslim oldu.' : 'Təslim oldun.',
@@ -64,6 +68,7 @@ function resultText(gameId, result, you) {
     score: won ? '101 xala birinci sən çatdın.' : 'Rəqib 101 xala birinci çatdı.',
     101: won ? 'Rəqibin cərimə xalı 101-ə çatdı.' : 'Cərimə xalın 101-ə çatdı.',
     telefon: won ? '365 xala birinci sən çatdın.' : 'Rəqib 365 xala birinci çatdı.',
+    fleet: won ? 'Rəqibin bütün gəmilərini batırdın.' : 'Rəqib bütün gəmilərini batırdı.',
   }[result.reason] || '';
   return [won ? 'Qələbə!' : 'Məğlubiyyət', detail];
 }
@@ -75,13 +80,14 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   const idleLimit = game.idleLimitMs || 0;
   const idleMinutes = Math.round(idleLimit / 60000);
   const storeKey = `vg_table_${gameId}`;
+  const duoKey = `vg_table_${gameId}_duo`;
   const variantKey = `vg_table_${gameId}_variant`;
   const variantName = (v) => (variants ? (variants.find(([id]) => id === v) || variants[0])[1] : '');
   let variant = variants ? (variants.some(([id]) => id === readJson(variantKey)) ? readJson(variantKey) : variants[0][0]) : undefined;
   let boardReady = null; // the board's opening animation, if any
   let disposed = false;
   let mode = 'menu';
-  let local = null;   // { level, humanSeat, state, resigned, token }
+  let local = null;   // { level, humanSeat, state, resigned, token }, or with two at this device { duo, names, seat, state, resigned, token }
   let online = null;  // { room, changedAt, timer, busy }
   let overlaySeen = null;
 
@@ -97,7 +103,8 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   const board = makeBoard({ onMove: (move) => (mode === 'local' ? localMove(move) : onlineMove(move)) });
   const overlay = h('div', { class: 'table-overlay', hidden: true, role: 'dialog', 'aria-modal': 'false', 'aria-labelledby': `${gameId}-result` });
   const shell = h('div', { class: ['board-shell', readJson('vg_table_3d') === false ? null : 'is-3d'] }, board.el);
-  const boardWrap = h('div', { class: 'board-wrap' }, shell, overlay);
+  const curtain = h('section', { class: 'curtain', hidden: true, 'aria-labelledby': `${gameId}-curtain` });
+  const boardWrap = h('div', { class: 'board-wrap' }, shell, curtain, overlay);
 
   const players = h('ol', { class: 'players' });
   const status = h('p', { class: 'table-status', 'aria-live': 'polite' });
@@ -172,6 +179,30 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         ? h('button', { type: 'button', class: 'btn btn-ghost btn-large', onClick: () => startLocal(saved) }, 'Yarımçıq oyunu davam etdir')
         : null));
 
+    // Two people at this device.
+    const savedDuo = readJson(duoKey);
+    const typed = readJson(NAMES_KEY) || [];
+    const nameInputs = [0, 1].map((seat) => h('input', {
+      id: `${gameId}-name-${seat}`, value: typeof typed[seat] === 'string' ? typed[seat] : '', maxlength: String(NAME_MAX), autocomplete: 'off', placeholder: 'Ad (istəyə bağlı)',
+    }));
+    const duoForm = h('form', {
+      class: 'mode-form',
+      onSubmit: (e) => {
+        e.preventDefault();
+        const names = nameInputs.map((input) => input.value.trim());
+        writeJson(NAMES_KEY, names);
+        startDuo({ names, variant });
+      },
+    },
+    h('div', { class: 'duo-names' }, nameInputs.map((input, seat) => h('div', { class: 'field' },
+      h('label', { for: input.id }, `${DEFAULT_NAMES[seat]}${seatLabel(seat)}`), input))),
+    game.hidden ? null : turningPick(),
+    h('div', { class: 'mode-buttons' },
+      h('button', { type: 'submit', class: 'btn btn-primary btn-large' }, 'Birlikdə başla'),
+      savedDuo && savedDuo.state
+        ? h('button', { type: 'button', class: 'btn btn-ghost btn-large', onClick: () => startDuo(savedDuo) }, 'Yarımçıq oyunu davam etdir')
+        : null));
+
     const onlineBody = h('div', { class: 'mode-online' });
     const card = (title, text, body, extra) => h('section', { class: ['mode-card', extra] },
       h('h2', null, title), h('p', { class: 'mode-text' }, text), body);
@@ -195,6 +226,9 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
       notice ? h('p', { class: 'notice mode-notice', role: 'alert' }, notice) : null,
       variantPick,
       card('Kompüterə qarşı', 'Dərhal başla, hesab tələb olunmur. Oyun bu brauzerdə yadda qalır.', vsForm, 'mode-card-ai'),
+      card('Bir cihazda iki nəfər', game.hidden
+        ? 'Telefonu, tableti və ya kompüteri növbə ilə bir-birinizə verin: aradakı pərdə rəqibin tərəfini gizlədir. Hesab tələb olunmur.'
+        : 'Bir telefonda, planşetdə və ya kompüterdə növbə ilə oynayın. Hesab tələb olunmur.', duoForm, 'mode-card-duo'),
       card('Dostunla onlayn', 'Otaq yarat və dəvət linkini göndər, ya da dostunun kodunu daxil et. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online')));
 
     whenSessionKnown().then((session) => {
@@ -245,6 +279,14 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     });
   }
 
+  /** Which way the board faces when two people share it: round to whoever is to move, or always the same way. */
+  const turning = () => !game.hidden && (readJson(TURNING_KEY) ?? window.matchMedia('(pointer: coarse)').matches);
+  function turningPick() {
+    const pick = segmented('turning', 'Lövhə', [['1', 'Növbəyə görə dönsün'], ['0', 'Yerində qalsın']], turning() ? '1' : '0');
+    pick.addEventListener('change', () => writeJson(TURNING_KEY, picked(pick, 'turning') === '1'));
+    return pick;
+  }
+
   async function busy(btn, fn) {
     btn.disabled = true;
     try { await fn(); } finally { btn.disabled = false; }
@@ -252,7 +294,15 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   // ---------------- board view ----------------
   function showBoard() {
-    if (stage.firstChild !== boardWrap) stage.replaceChildren(boardWrap);
+    if (stage.firstChild !== boardWrap) {
+      stage.replaceChildren(boardWrap);
+      // On a phone the button that starts the game is far down the menu, and the
+      // page stays there when the board takes the menu's place.
+      requestAnimationFrame(() => {
+        const { top } = boardWrap.getBoundingClientRect();
+        if (boardWrap.isConnected && (top < 0 || top > window.innerHeight / 2)) boardWrap.scrollIntoView({ block: 'start' });
+      });
+    }
     setPanel(true);
   }
 
@@ -261,29 +311,41 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     return color ? ` (${color})` : '';
   }
 
-  let shownRoom = null;
-  function renderRoom(room, { canMove, canRound, thinking = false }) {
-    showBoard();
-    shownRoom = room;
-    boardReady = board.render(room.state, { you: room.you, canMove, canRound }) || null;
+  /** The headline and explanation for whoever is looking. */
+  const headline = (room) => (room.names ? duoResult(room.result, room.names) : resultText(gameId, room.result, room.you));
 
+  function renderPlayers(room, turn) {
     const names = room.players;
     players.replaceChildren(...[0, 1].map((seat) => h('li', {
-      class: ['player', seat === room.you && 'is-you', room.status === 'playing' && room.turn === seat && 'is-turn'],
+      class: ['player', seat === room.you && !room.names && 'is-you', room.status === 'playing' && turn === seat && 'is-turn'],
     },
     h('span', { class: ['player-mark', `seat-${gameId}-${seat}`], 'aria-hidden': 'true' }),
     h('span', { class: 'player-name' }, names[seat] || 'gözlənilir', seat === room.you && mode === 'online' ? ' (sən)' : ''),
     h('span', { class: 'player-seat' }, seatLabel(seat)))));
+  }
 
+  let shownRoom = null;
+  function renderRoom(room, { canMove, canRound, thinking = false }) {
+    showBoard();
+    liftCurtain();
+    shownRoom = room;
+    const side = room.side ?? room.you;
+    boardReady = board.render(room.state, { you: room.you, side, names: room.names || null, canMove, canRound }) || null;
+
+    // Behind the curtain either player may be first, but only one has the device.
+    const turn = room.turn === 'either' && room.secret ? room.you : room.turn;
+    renderPlayers(room, turn);
+    const what = board.describeTurn ? board.describeTurn(room.state) : '';
     let text;
     if (room.status === 'finished') {
-      const [title, detail] = resultText(gameId, room.result, room.you);
+      const [title, detail] = headline(room);
       text = `${title}${/[.!?]$/.test(title) ? '' : '.'} ${detail}`;
-    } else if (room.turn === 'either') text = 'Raund bitdi. Növbəti raundu başlat.';
-    else if (room.turn === room.you) text = `Sənin növbən.${board.describeTurn ? ` ${board.describeTurn(room.state)}` : ''}`;
+    } else if (turn === 'either') text = board.describeOpen ? board.describeOpen(room.state) : '';
+    else if (room.names) text = `Növbə: ${room.names[turn]}.${turn === room.you ? ` ${what}` : ''}`;
+    else if (turn === room.you) text = `Sənin növbən. ${what}`;
     else text = thinking ? 'Kompüter düşünür...' : 'Rəqibin növbəsi.';
     status.textContent = text.trim();
-    status.classList.toggle('is-your-turn', room.status === 'playing' && room.turn === room.you);
+    status.classList.toggle('is-your-turn', room.status === 'playing' && turn === room.you);
 
     renderActions(room);
     if (room.status !== 'finished') overlay.hidden = true;
@@ -296,7 +358,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   function renderActions(room) {
     const list = [];
-    if (room.status === 'playing') {
+    if (room.status === 'playing' && curtain.hidden) {
       const resign = h('button', {
         type: 'button', class: 'btn btn-ghost btn-small',
         onClick: () => {
@@ -322,7 +384,21 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         writeJson('vg_table_3d', on);
       },
     }, '3D masa');
-    list.push(tilt, h('button', { type: 'button', class: 'btn btn-quiet btn-small', onClick: () => showMenu() }, 'Rejim seç'));
+    list.push(tilt);
+    if (room.names && !game.hidden) {
+      const turn = h('button', {
+        type: 'button', class: 'btn btn-quiet btn-small', 'aria-pressed': String(turning()),
+        title: 'Lövhə hər dəfə növbəsi olan oyunçuya tərəf dönür',
+        onClick: () => {
+          writeJson(TURNING_KEY, !turning());
+          turn.setAttribute('aria-pressed', String(turning()));
+          // At once, unless that would undo something half done on the board.
+          if (shownRoom && shownRoom.turn === shownRoom.you && !(board.busy && board.busy())) showSeat();
+        },
+      }, 'Lövhə dönsün');
+      list.push(turn);
+    }
+    list.push(h('button', { type: 'button', class: 'btn btn-quiet btn-small', onClick: () => showMenu() }, 'Rejim seç'));
     actions.replaceChildren(...list);
 
     if (mode === 'online') {
@@ -333,6 +409,8 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
           : room.status === 'playing' && room.turn !== room.you && room.turn !== 'either' && !canClaim(room)
             ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsən.')
             : null].filter(Boolean));
+    } else if (room.names) {
+      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Bir cihazda iki nəfər.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''} Oyun bu brauzerdə yadda qalır.`));
     } else {
       roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}${idleLimit && room.status === 'playing' ? ` Növbəndə ${idleMinutes} dəqiqə ərzində gediş etməsən, oyun ləğv olunur.` : ''}`));
     }
@@ -341,8 +419,8 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   function showResult(room) {
     const key = `${room.id || 'local'}:${room.version ?? ''}:${JSON.stringify(room.result)}`;
     if (overlaySeen === key) return;
-    const [title, detail] = resultText(gameId, room.result, room.you);
-    const won = room.result && room.result.winner === room.you;
+    const [title, detail] = headline(room);
+    const won = room.result && (room.names ? room.result.winner !== null : room.result.winner === room.you);
     overlay.replaceChildren(h('div', { class: ['result-card', won && 'is-win'] },
       won ? eagle({ class: 'result-crest' }) : null,
       h('p', { class: 'result-title', id: `${gameId}-result` }, title),
@@ -357,14 +435,145 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   function again() {
     overlay.hidden = true;
-    if (mode === 'online') onlineAction('rematch');
-    else startLocal({ level: local.level, humanSeat: local.humanSeat, variant: game.options ? game.options(local.state).variant : undefined });
+    if (mode === 'online') return onlineAction('rematch');
+    const rules = game.options ? game.options(local.state).variant : undefined;
+    if (local.duo) startDuo({ names: local.names, variant: rules });
+    else startLocal({ level: local.level, humanSeat: local.humanSeat, variant: rules });
   }
 
   function doResign() {
     if (mode === 'online') return onlineAction('resign');
-    local.resigned = 'human';
+    if (local.duo) {
+      local.resigned = local.seat;
+      return stepDuo();
+    }
+    local.resigned = local.humanSeat;
     stepLocal();
+  }
+
+  // ---------------- on this device ----------------
+  /** The result so far, or null: the rules', or that a side gave up. */
+  const localOutcome = () => (local.resigned === null ? game.outcome(local.state) : { winner: 1 - local.resigned, reason: 'resign', points: 1 });
+
+  /** The saved state, or a new game when there is none (or it is damaged). */
+  function openState(state, rules) {
+    try {
+      const opened = state || game.create(Math.random, { variant: rules });
+      game.turn(opened);
+      game.view(opened, 0);
+      return opened;
+    } catch {
+      return game.create(Math.random, { variant: rules });
+    }
+  }
+
+  function localMove(move) {
+    if (mode !== 'local') return;
+    const turn = game.turn(local.state);
+    const seat = local.duo ? local.seat : local.humanSeat;
+    if (local.resigned !== null || (turn !== seat && turn !== 'either')) return;
+    const next = game.apply(local.state, seat, move, Math.random);
+    if (!next) toast('Bu gediş qaydalara uyğun deyil.', { tone: 'error' });
+    else local.state = next;
+    if (!local.duo) stepLocal();
+    else if (next) stepDuo(turn === 'either');
+    else showSeat(); // put the board back
+  }
+
+  // ---------------- two people at this device ----------------
+  function startDuo({ names, state, variant: rules }) {
+    stopOnline();
+    mode = 'local';
+    overlaySeen = null;
+    if (board.reset) board.reset();
+    local = { duo: true, names: cleanNames(names), seat: null, state: openState(state, rules), resigned: null, token: null };
+    history.replaceState(null, '', `#/oyna/${gameId}`);
+    stepDuo(true);
+  }
+
+  function duoRoom(seat) {
+    const outcome = localOutcome();
+    return {
+      you: seat,
+      side: game.hidden || turning() ? seat : 0,
+      names: local.names,
+      players: local.names,
+      secret: !outcome && Boolean(game.hidden) && game.hidden(local.state),
+      status: outcome ? 'finished' : 'playing',
+      turn: outcome ? null : game.turn(local.state),
+      result: outcome,
+      state: game.view(local.state, seat),
+    };
+  }
+
+  /** After a move (`open`: at the start or for a new round): shows it, then hands the device over. */
+  async function stepDuo(open = false) {
+    const token = {};
+    local.token = token;
+    const stale = () => disposed || mode !== 'local' || local.token !== token;
+    const { turn, secret, status: now } = duoRoom(local.seat ?? 0);
+    writeJson(duoKey, now === 'finished' ? null : { names: local.names, state: local.state });
+    const next = handOver({ seat: local.seat, turn, secret, turns: turning(), open });
+    if (next.look) {
+      renderRoom(duoRoom(local.seat), { canMove: false, canRound: false });
+      await boardReady;
+      await wait(secret ? 900 : 450);
+      if (stale()) return;
+    }
+    local.seat = next.seat;
+    if (next.curtain) drawCurtain();
+    else showSeat();
+  }
+
+  /** The board as the player with the device sees it; it turns round to them when it should. */
+  async function showSeat() {
+    const { token } = local;
+    const room = duoRoom(local.seat);
+    let out = null;
+    if (curtain.hidden && shownRoom && shownRoom.names && shownRoom.side !== room.side && stage.contains(board.el) && motionOK()) {
+      out = board.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, easing: 'ease-in', fill: 'forwards' });
+      await out.finished.catch(() => {});
+      if (disposed || mode !== 'local' || local.token !== token) return out.cancel();
+    }
+    renderRoom(room, { canMove: room.status === 'playing' && room.turn === local.seat, canRound: room.turn === 'either' });
+    if (!out) return;
+    out.cancel();
+    board.el.animate([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+
+  /** Covers the table until the next player has the device and says so. */
+  function drawCurtain() {
+    const { seat, names, token } = local;
+    showBoard();
+    overlay.hidden = true;
+    boardWrap.classList.add('is-curtained');
+    board.side.hidden = true; // it speaks to the player who had the device
+    curtain.hidden = false;
+    const ready = h('button', {
+      type: 'button', class: 'btn btn-primary btn-large',
+      onClick: () => { if (local && local.token === token) showSeat(); },
+    }, 'Hazıram');
+    curtain.replaceChildren(
+      eagle({ class: 'curtain-mark' }),
+      h('p', { class: 'curtain-turn' }, 'Növbə'),
+      h('h2', { class: 'curtain-name', id: `${gameId}-curtain` }, names[seat]),
+      h('p', { class: 'mode-text' }, 'Cihazı bu oyunçuya verin. Ekrana yalnız o baxsın.'),
+      ready);
+    const room = duoRoom(seat);
+    renderPlayers(room, seat);
+    status.textContent = `Növbə: ${names[seat]}.`;
+    status.classList.remove('is-your-turn');
+    renderActions(room);
+    ready.focus({ preventScroll: true });
+    // The curtain is as tall as the board it hides: bring its button on screen.
+    if (curtain.getBoundingClientRect().top < 0 || ready.getBoundingClientRect().bottom > window.innerHeight) curtain.scrollIntoView({ block: 'start' });
+  }
+
+  function liftCurtain() {
+    curtain.hidden = true;
+    curtain.replaceChildren();
+    boardWrap.classList.remove('is-curtained');
+    board.side.hidden = false;
   }
 
   // ---------------- against the computer ----------------
@@ -373,8 +582,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   function localRoom() {
     const state = local.state;
     const outcome = local.idle ? { winner: null, reason: 'idle', idle: local.humanSeat, points: 0 }
-      : local.resigned ? { winner: local.resigned === 'ai' ? local.humanSeat : 1 - local.humanSeat, reason: 'resign', points: 1 }
-        : game.outcome(state);
+      : localOutcome();
     const turn = outcome ? null : game.turn(state);
     const [me, ai] = names();
     return {
@@ -391,19 +599,13 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     stopOnline();
     mode = 'local';
     overlaySeen = null;
+    if (board.reset) board.reset();
     local = {
-      level: LEVEL_NAME[level] ? level : 'medium', humanSeat: humanSeat === 1 ? 1 : 0, state: null, resigned: false, idle: false, token: null,
+      level: LEVEL_NAME[level] ? level : 'medium', humanSeat: humanSeat === 1 ? 1 : 0, state: openState(state, rules), resigned: null, idle: false, token: null,
       // A resumed game keeps the time that was left on the player's turn.
       deadline: typeof savedDeadline === 'number' ? savedDeadline : null,
       resumed: typeof savedDeadline === 'number',
     };
-    try {
-      local.state = state || game.create(Math.random, { variant: rules });
-      game.turn(local.state);
-      game.view(local.state, local.humanSeat);
-    } catch {
-      local.state = game.create(Math.random); // a damaged saved game
-    }
     history.replaceState(null, '', `#/oyna/${gameId}`);
     stepLocal();
   }
@@ -439,21 +641,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     const next = move && game.apply(local.state, room.turn, move, Math.random);
     if (!next) {
       // Should never happen; the computer gives up rather than freeze the game.
-      local.resigned = 'ai';
-      stepLocal();
-      return;
-    }
-    local.state = next;
-    stepLocal();
-  }
-
-  function localMove(move) {
-    if (mode !== 'local') return;
-    const turn = game.turn(local.state);
-    if (local.resigned || (turn !== local.humanSeat && turn !== 'either')) return;
-    const next = game.apply(local.state, local.humanSeat, move, Math.random);
-    if (!next) {
-      toast('Bu gediş qaydalara uyğun deyil.', { tone: 'error' });
+      local.resigned = 1 - local.humanSeat;
       stepLocal();
       return;
     }
@@ -529,6 +717,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   function enterRoom(room) {
     stopOnline();
     overlaySeen = null;
+    if (board.reset) board.reset();
     history.replaceState(null, '', `#/oyna/${room.game}?otaq=${room.id}`);
     setRoom(room);
   }
@@ -575,7 +764,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     } catch (err) { onlineError(err); }
   }
 
-  async function send(body) {
+  async function send(body, again = false) {
     if (!online || !online.room || online.busy) return;
     online.busy = true;
     clearTimeout(online.timer);
@@ -586,8 +775,11 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     } catch (err) {
       online.busy = false;
       if (['VERSION_CONFLICT', 'NOT_YOUR_TURN', 'GAME_NOT_ACTIVE'].includes(err.code)) {
-        toast(err.message);
+        // Both sides may place their fleet at the same moment: the later one is simply sent again.
+        const placing = err.code === 'VERSION_CONFLICT' && !again && body.move && body.move.type === 'place';
+        if (!placing) toast(err.message);
         await refresh();
+        if (placing && online && online.room && online.room.status === 'playing') await send(body, true);
       } else {
         onlineError(err);
         if (online && online.room) setRoom(online.room); // put the board back

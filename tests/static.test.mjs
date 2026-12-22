@@ -77,7 +77,7 @@ test('static assets the page needs are included in the deployment', () => {
   assert.ok(existsSync(root + 'fonts/archivo-latin-ext-standard-normal.woff2'));
   assert.ok(existsSync(root + 'fonts/Archivo-OFL.txt'), 'font license ships with the font');
   for (const slug of ['snake', 'klikleyici', 'yaddas']) assert.ok(existsSync(root + `img/covers/${slug}.svg`));
-  for (const slug of ['snake', 'klikleyici', 'yaddas', 'sahmat', 'nerd', 'domino', 'human-anatomy-aze']) {
+  for (const slug of ['snake', 'klikleyici', 'yaddas', 'sahmat', 'nerd', 'domino', 'deniz-doyusu', 'human-anatomy-aze']) {
     assert.ok(existsSync(root + `img/covers/${slug}.jpg`), `img/covers/${slug}.jpg exists`);
   }
 });
@@ -98,6 +98,14 @@ test('every nərd picture the board and the stylesheet ask for is in img/nard', 
   }
   const there = readdirSync(root + 'img/nard').map((f) => f.replace(/\.webp$/, ''));
   assert.deepEqual([...files].sort(), there.sort(), 'no picture missing, none left over');
+});
+
+test('every sea battle picture the board and the stylesheet ask for is in img/deniz', () => {
+  const asked = new Set([...read('css/style.css').matchAll(/url\('\/img\/deniz\/([\w-]+)\.webp'\)/g)].map((m) => m[1]));
+  for (const len of [1, 2, 3, 4]) for (const turned of ['', '-dik']) asked.add(`gemi-${len}${turned}`);
+  assert.ok(read('js/games/table/sea-board.js').includes("const ART = '/img/deniz/'"));
+  const there = readdirSync(root + 'img/deniz').map((f) => f.replace(/\.webp$/, ''));
+  assert.deepEqual([...asked].sort(), there.sort(), 'no picture missing, none left over');
 });
 
 /** Width and height from a WebP file's first bytes. */

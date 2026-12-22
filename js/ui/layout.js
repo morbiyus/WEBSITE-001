@@ -109,6 +109,7 @@ export function mountFooter(root) {
       h('a', { href: '/nerd-oyna' }, 'Nərdin qaydaları'),
       h('a', { href: '/domino-oyna' }, 'Dominonun qaydaları'),
       h('a', { href: '/sahmat-oyna' }, 'Şahmatın qaydaları'),
+      h('a', { href: '/deniz-doyusu-oyna' }, 'Dəniz döyüşünün qaydaları'),
       h('a', { href: '#/nece-isleyir' }, 'Sifariş necə işləyir'),
       h('a', { href: '#/mexfilik' }, 'Məxfilik'),
       h('a', { href: 'mailto:vasifmikayilov00@gmail.com' }, 'Əlaqə: vasifmikayilov00@gmail.com')),

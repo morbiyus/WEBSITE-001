@@ -7,8 +7,9 @@
 // way. Each point starts in a half-ring notch cut into the board's rim, where
 // its first checker sits. The board, the checkers, the dice and the cup are
 // pictures (img/nard/, drawn by scripts/nard-art/ to the measurements below),
-// and the player picks one of five boards. The board turns so that your home is
-// always bottom-right.
+// and the player picks one of five boards. The board turns so that the home of
+// ctx.side is bottom-right: yours, or white's when two people share a board that
+// stays put (then black plays from the top, with the cup on the left).
 import { h, s } from '../../lib/dom.js';
 import * as nard from '../../engines/nard.js';
 
@@ -21,7 +22,7 @@ const STACK = 8 * R;  // how far a stack may grow from its first checker: five s
 const DIE = 40; const DIE_GAP = 10;
 const CUP_SCALE = 1;
 // Each side's dice cup stands in the middle band of its own half, by the edge.
-const CUPS = { mine: { x: EDGE - 46, y: MID + 2 }, theirs: { x: LEFT + 46, y: MID + 2 } };
+const CUPS = { near: { x: EDGE - 46, y: MID + 2 }, far: { x: LEFT + 46, y: MID + 2 } };
 const COLORS = ['ağ', 'qara'];
 const AUTO_KEY = 'vg_nard_autoroll';
 const THEME_KEY = 'vg_nard_theme';
@@ -52,7 +53,7 @@ const readTheme = () => {
 };
 
 const OPENING = 'Kim başlayır: qabdan iki zər atılır, biri sənin, biri rəqibin. Böyük düşən başlayır və ilk gedişi elə həmin iki rəqəmlə oynayır. Bərabər düşsə, zər yenidən atılır.';
-const CONTROLS = 'İdarə: qabı basıb saxla, silkələ və burax, zər masaya atılır (“Zəri at” düyməsi də var; “Avtomatik at” açıq olanda zər öz-özünə atılır). Sonra daşı seç, işıqlanan nöqtəni seç. İki zəri bir daşla oynamaq üçün birbaşa son nöqtəni seçmək olar. Bütün zərlər oynananda növbə özü rəqibə keçir; o vaxta qədər səhvi “Geri al” ilə düzəltmək olar. Növbəsində 2 dəqiqə ərzində heç nə etməyən olsa, oyun ləğv olunur.';
+const CONTROLS = 'İdarə: qabı basıb saxla, silkələ və burax, zər masaya atılır (“Zəri at” düyməsi də var; “Avtomatik at” açıq olanda zər öz-özünə atılır). Sonra daşı seç, işıqlanan nöqtəni seç. İki zəri bir daşla oynamaq üçün birbaşa son nöqtəni seçmək olar. Bütün zərlər oynananda növbə özü rəqibə keçir; o vaxta qədər səhvi “Geri al” ilə düzəltmək olar. Növbəsində 2 dəqiqə ərzində heç nə etməyən olsa, oyun ləğv olunur (bir cihazda iki nəfər oynayanda vaxt məhdudiyyəti yoxdur).';
 export const RULES = {
   uzun: [
     'Hər oyunçunun 15 daşı var və hamısı “baş”da başlayır: sənin daşların öz tərəfindən sağ yuxarı küncdə, rəqibinki də onun öz tərəfindən sağ yuxarıda (sənə görə sol aşağıda).',
@@ -85,9 +86,14 @@ export function rulesFor(variant = 'uzun') {
   return h('ol', { class: 'rules-list' }, RULES[variant === 'qisa' ? 'qisa' : 'uzun'].map((t) => h('li', null, t)));
 }
 
-/** One line of the game history, from player `you`'s point of view. */
-function historyLine(x, you) {
+/** One line of the game history, from player `you`'s point of view, or with both players' `names`. */
+function historyLine(x, you, names) {
   if (x.opening && x.tie) return `Başlanğıc zəri bərabər düşdü (${x.opening[0]} və ${x.opening[1]}): yenidən atılır.`;
+  if (names) {
+    if (x.opening) return `Başlanğıc zəri: ${names[0]} ${x.opening[0]}, ${names[1]} ${x.opening[1]}. Birinci ${names[x.player]} oynayır.`;
+    if (!x.rolled) return '';
+    return `${names[x.player]} ${x.rolled[0]} və ${x.rolled[1]} atdı${x.passed ? ': gediş yox idi, növbə rəqibə keçdi.' : `.${x.hits ? ` Rəqibin ${x.hits} daşını vurdu.` : ''}`}`;
+  }
   const mine = x.player === you;
   if (x.opening) {
     const [white, black] = x.opening;
@@ -183,8 +189,11 @@ export function createNardBoard({ onMove }) {
 
   applyTheme();
 
+  /** The side whose home is at the bottom right. */
+  const near = () => ctx.side ?? ctx.you;
+  const cupOf = (player) => (player === near() ? CUPS.near : CUPS.far);
   // Uzun nərd turns the board half way round for black; qısa nərd mirrors it.
-  const toDisplay = (i) => (ctx.you === 0 ? i : current.variant === 'uzun' ? (i + 12) % 24 : 23 - i);
+  const toDisplay = (i) => (near() === 0 ? i : current.variant === 'uzun' ? (i + 12) % 24 : 23 - i);
 
   function myTurn() {
     return ctx.canMove && base && base.winner === null && base.turn === ctx.you;
@@ -333,7 +342,7 @@ export function createNardBoard({ onMove }) {
   }
 
   /** Shakes my cup for a moment, then throws (the "Zəri at" button, a tap, the keyboard, auto). */
-  function autoThrow(from = CUPS.mine, ms = 650) {
+  function autoThrow(from = cupOf(ctx.you), ms = 650) {
     if (!canThrow() || throwing) return;
     throwing = true;
     const v0 = view;
@@ -377,7 +386,8 @@ export function createNardBoard({ onMove }) {
     g.addEventListener('pointermove', (e) => {
       if (!hold || e.pointerId !== hold.id) return;
       const k = 756 / Math.max(1, svg.getBoundingClientRect().width);
-      hold.dx = Math.max(-80, Math.min(30, (e.clientX - hold.x) * k));
+      const [left, right] = at === CUPS.near ? [-80, 30] : [-30, 80]; // over the board, not off its edge
+      hold.dx = Math.max(left, Math.min(right, (e.clientX - hold.x) * k));
       hold.dy = Math.max(-30, Math.min(30, (e.clientY - hold.y) * k));
       place(hold.dx, hold.dy);
     });
@@ -400,8 +410,9 @@ export function createNardBoard({ onMove }) {
     g.addEventListener('pointercancel', (e) => end(e, true));
   }
 
-  function cupNode(mine) {
-    const at = mine ? CUPS.mine : CUPS.theirs;
+  function cupNode(player) {
+    const mine = player === ctx.you;
+    const at = cupOf(player);
     const g = s('g', {
       class: ['nard-cup', mine ? 'is-mine' : 'is-theirs'],
       transform: cupAt(at.x, at.y),
@@ -471,18 +482,19 @@ export function createNardBoard({ onMove }) {
     const nodes = [];
     for (let i = 0; i < 24; i++) nodes.push(pointNode(i, moves, lastSet, targets));
 
-    // Bar (qısa nərd only: nothing is hit in uzun nərd): mine below the middle, the opponent's above.
+    // Bar (qısa nərd only: nothing is hit in uzun nərd): the near side's below the middle, the other's above.
     for (const p of current.variant === 'uzun' ? [] : [0, 1]) {
       const mine = p === ctx.you;
+      const low = p === near();
       const count = current.bar[p];
       const isSource = mine && selected === null && moves.some((m) => m.from === 'bar');
       const g = s('g', {
         class: ['bar-slot', mine && isSource && 'is-source', mine && selected === 'bar' && 'is-selected'],
         role: mine ? 'button' : null, tabindex: mine ? '-1' : null, dataset: mine ? { key: 'bar', bar: String(p) } : { bar: String(p) },
         'aria-label': mine ? `Bar: ${count} daşın vurulub${selected === 'bar' ? ', seçilib' : ''}` : null,
-      }, s('rect', { class: 'pt-hit', x: BAR_X, y: mine ? MID : TOP, width: BAR_W, height: MID - TOP }));
+      }, s('rect', { class: 'pt-hit', x: BAR_X, y: low ? MID : TOP, width: BAR_W, height: MID - TOP }));
       for (let k = 0; k < count; k++) {
-        const cy = mine ? MID + 30 + k * 34 : MID - 30 - k * 34;
+        const cy = low ? MID + 30 + k * 34 : MID - 30 - k * 34;
         const top = k === count - 1;
         g.appendChild(checker(BAR_X + BAR_W / 2, cy, p, k, { label: top && count > 1 ? String(count) : '', mark: top && mine && (isSource || selected === 'bar') }));
       }
@@ -490,17 +502,18 @@ export function createNardBoard({ onMove }) {
       nodes.push(g);
     }
 
-    // Borne-off checkers: mine in the lower tray, the opponent's in the upper.
+    // Borne-off checkers: the near side's in the lower tray, the other's in the upper.
     for (const p of [0, 1]) {
       const mine = p === ctx.you;
+      const low = p === near();
       const isTarget = mine && targets.has('off');
       const g = s('g', {
         class: ['tray-slot', isTarget && 'is-target'],
         role: mine ? 'button' : null, tabindex: mine ? '-1' : null, dataset: mine ? { key: 'off', off: String(p) } : { off: String(p) },
         'aria-label': mine ? `Çıxarılmış daşlar: ${current.off[p]}${isTarget ? ', bura çıxarmaq olar' : ''}` : null,
-      }, s('rect', { class: 'pt-hit', x: TRAY_X, y: mine ? MID + 5 : TOP, width: TRAY_W, height: MID - TOP - 5 }));
+      }, s('rect', { class: 'pt-hit', x: TRAY_X, y: low ? MID + 5 : TOP, width: TRAY_W, height: MID - TOP - 5 }));
       for (let k = 0; k < current.off[p]; k++) {
-        const y = mine ? BOTTOM - 12 - k * 14 : TOP + 12 + k * 14;
+        const y = low ? BOTTOM - 12 - k * 14 : TOP + 12 + k * 14;
         g.appendChild(setPicture({ class: 'off-slab' }, `${SIDES[p]}-yan`, TRAY_X + TRAY_W / 2, y, 58, 19));
       }
       if (mine) g.addEventListener('click', () => press('off'));
@@ -509,7 +522,7 @@ export function createNardBoard({ onMove }) {
 
     const toRoll = !moving && current.winner === null && nard.awaitingRoll(base);
     // The cup of the side about to throw (after a tie, once the dice have settled).
-    if (toRoll && !rolling) nodes.push(cupNode(base.turn === ctx.you));
+    if (toRoll && !rolling) nodes.push(cupNode(base.turn));
 
     // Dice: in the half of the side playing them (an opening tie stays where it fell).
     if (current.winner === null && current.rolled.length) {
@@ -517,7 +530,7 @@ export function createNardBoard({ onMove }) {
       const all = a === b && !current.opening ? [a, a, a, a] : [a, b];
       const left = current.dice.slice();
       const total = all.length * DIE + (all.length - 1) * DIE_GAP;
-      const x0 = (current.turn === ctx.you ? (RIGHT_X + EDGE) / 2 - 20 : (LEFT + BAR_X) / 2 + 20) - total / 2;
+      const x0 = (current.turn === near() ? (RIGHT_X + EDGE) / 2 - 20 : (LEFT + BAR_X) / 2 + 20) - total / 2;
       all.forEach((v, k) => {
         const at = left.indexOf(v);
         const used = !toRoll && at === -1;
@@ -744,7 +757,7 @@ export function createNardBoard({ onMove }) {
   /** The dice just thrown by `by` tumble out of that side's cup onto the table. */
   function animateThrow(by) {
     const mine = by === ctx.you;
-    const from = mine && throwFrom ? throwFrom : (mine ? CUPS.mine : CUPS.theirs);
+    const from = mine && throwFrom ? throwFrom : cupOf(by);
     const energy = from.energy ?? 0.5;
     throwFrom = null;
     const wraps = [...svg.querySelectorAll('.die-wrap')];
@@ -792,7 +805,7 @@ export function createNardBoard({ onMove }) {
       if (key === 'cup') {
         if (e.repeat) return;
         focusAfterThrow = true;
-        autoThrow(CUPS.mine, 450);
+        autoThrow(undefined, 450);
         return;
       }
       focusKey = key;
@@ -812,20 +825,21 @@ export function createNardBoard({ onMove }) {
   });
 
   function renderSide() {
-    const you = ctx.you;
+    const { you, names } = ctx;
     const over = current.winner !== null;
     const toRoll = !over && !moving && nard.awaitingRoll(base);
     if (over || toRoll || !current.rolled.length) dice.textContent = '';
     else {
       const [a, b] = current.rolled;
-      const who = current.turn === you ? 'Sənin zərin' : 'Rəqibin zəri';
+      const who = names ? `Zər (${names[current.turn]})` : current.turn === you ? 'Sənin zərin' : 'Rəqibin zəri';
       dice.textContent = `${who}: ${a} və ${b}${a === b ? ' (cüt: dörd gediş)' : ''}.`;
     }
-    pips.replaceChildren(
-      h('div', null, h('dt', null, 'Sənin yolun'), h('dd', null, `${nard.pipCount(current, you)} xal, çıxarılıb ${current.off[you]}/15`)),
-      h('div', null, h('dt', null, 'Rəqibin yolu'), h('dd', null, `${nard.pipCount(current, 1 - you)} xal, çıxarılıb ${current.off[1 - you]}/15`)));
+    // How far each side still has to go: yours first, or both by name in their own order.
+    pips.replaceChildren(...(names ? [0, 1] : [you, 1 - you]).map((p) => h('div', null,
+      h('dt', null, names ? names[p] : p === you ? 'Sənin yolun' : 'Rəqibin yolu'),
+      h('dd', null, `${nard.pipCount(current, p)} xal, çıxarılıb ${current.off[p]}/15`))));
     // Newest first: the opening throw, each side's roll and hits, passed turns.
-    const lines = (view.log || []).slice(-4).reverse().map((x) => historyLine(x, you)).filter(Boolean);
+    const lines = (view.log || []).slice(-4).reverse().map((x) => historyLine(x, you, names)).filter(Boolean);
     log.replaceChildren(...lines.map((t) => h('li', null, t)));
 
     const throwNow = canThrow();
@@ -837,7 +851,7 @@ export function createNardBoard({ onMove }) {
         : submitting ? 'Gediş edildi: növbə rəqibə keçir...'
           : throwNow ? (throwing ? 'Zər qabda qarışır...'
             : tie ? `Bərabər düşdü (${current.rolled[0]} və ${current.rolled[1]}): zəri yenidən at.`
-              : current.opening ? 'Kim başlayır? Qabı basıb saxla, silkələ və burax: bir zər sənin, biri rəqibin.'
+              : current.opening ? `Kim başlayır? Qabı basıb saxla, silkələ və burax: ${names ? `birinci zər ${names[0]}, ikinci zər ${names[1]} üçündür.` : 'bir zər sənin, biri rəqibin.'}`
                 : 'Qabı basıb saxla, silkələ və burax: zər masaya atılacaq.')
             : !active ? ''
               : stuck ? 'Bu zərlə heç bir gediş mümkün deyil: növbə özü rəqibə keçir.'
@@ -873,8 +887,8 @@ export function createNardBoard({ onMove }) {
       const fresh = prevThrows !== null && seenThrows > prevThrows && current.winner === null && current.rolled.length > 0;
       rolling = fresh && motionOK();
       if (!fresh) throwFrom = null;
-      // The opponent's checkers slide to where they went.
-      const replay = fresh ? null : opponentReplay(prevView, v, c.you);
+      // The opponent's checkers slide to where they went (at a shared board everyone saw them go).
+      const replay = fresh || c.names ? null : opponentReplay(prevView, v, c.you);
       paint();
       let anim = null;
       // A new game opens with the checkers mixed in a heap, then set out.
@@ -896,6 +910,8 @@ export function createNardBoard({ onMove }) {
       if (!state || state.winner !== null || (state.dice && state.dice.length)) return '';
       return state.opening ? 'Zəri at: böyük düşən başlayır.' : 'Zəri at.';
     },
+    /** True while there is something here that drawing the board again would undo or cut short. */
+    busy: () => pending.length > 0 || rolling || moving || throwing || submitting,
     /** The computer shakes its cup before it throws. */
     beforeOpponentMove(move) {
       if (!move || move.type !== 'roll') return Promise.resolve();
