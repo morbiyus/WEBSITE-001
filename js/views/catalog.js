@@ -81,7 +81,7 @@ function freeGamesView() {
   const cleanups = [];
   const results = h('div', { class: 'container games-groups' }, loading());
   const node = h('div', { class: 'page-catalog page-games' },
-    pageHead('Pulsuz oyunlar', 'Oyunu seç və dərhal oyna. Yükləmə və qeydiyyat tələb olunmur.'),
+    pageHead('Pulsuz oyunlar', 'Oyunu seçin və dərhal oynayın. Yükləmə və qeydiyyat tələb olunmur.'),
     results);
   const group = (id, title, lead, games) => (games.length
     ? h('section', { class: 'games-group', 'aria-labelledby': id },
@@ -93,7 +93,7 @@ function freeGamesView() {
       const games = (await loadProducts()).filter((p) => p.kind === 'browser');
       results.replaceChildren(...[
         group('table-title', 'Masa oyunları', TABLE_LEAD, games.filter(isTableGame)),
-        group('games-title', 'Sürətli oyunlar', 'Tək oyna, rekordunu yenilə.', games.filter((p) => !isTableGame(p))),
+        group('games-title', 'Sürətli oyunlar', 'Tək oynayın, rekordunuzu yeniləyin.', games.filter((p) => !isTableGame(p))),
       ].filter(Boolean));
     } catch (err) {
       results.replaceChildren(errorState(err, fill));
@@ -232,7 +232,7 @@ export async function catalogView({ query, path }) {
   }
 
   const node = h('div', { class: 'page-catalog page-platforms' },
-    pageHead('Kataloq', 'Platformanı seç, məhsulu səbətə at.'),
+    pageHead('Kataloq', 'Platformanı seçin, məhsulu səbətə atın.'),
     h('div', { class: 'container' },
       h('ul', { class: 'platform-rail', 'aria-label': 'Platformalar' }, rail('live')),
       panel,

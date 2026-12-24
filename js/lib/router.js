@@ -275,7 +275,7 @@ export async function render() {
   current = node;
   lastPath = path;
   cleanup = dispose || null;
-  document.title = title ? `${title} | VAZEDGAME` : 'VAZEDGAME | Oyna, kəşf et, sifariş et';
+  document.title = title ? `${title} | VAZEDGAME` : 'VAZEDGAME | Oynayın, kəşf edin, sifariş edin';
   window.dispatchEvent(new CustomEvent('vg:route', { detail: { path } }));
 
   // Move focus to the page heading for screen-reader and keyboard users.

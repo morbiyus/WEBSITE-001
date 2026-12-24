@@ -8,7 +8,7 @@ import { toast } from '../ui/toast.js';
 
 function ordersList(orders) {
   if (!orders.length) {
-    return emptyState('Hələ sifarişin yoxdur', 'Kataloqdan məhsul seç və sifarişini bir neçə addımda ver.',
+    return emptyState('Hələ sifarişiniz yoxdur', 'Kataloqdan məhsul seçin və sifarişinizi bir neçə addımda verin.',
       h('a', { class: 'btn btn-primary', href: '#/katalog?nov=reqemsal' }, 'Kataloqa bax'));
   }
   return h('ul', { class: 'order-list' }, orders.map((o) => h('li', null,
@@ -26,7 +26,7 @@ const ROOM_STATUS = { waiting: 'Rəqib gözlənilir', playing: 'Davam edir', fin
 
 function gamesList(rooms) {
   if (!rooms.length) {
-    return emptyState('Onlayn oyunun yoxdur', 'Şahmat, nərd, domino və ya dəniz döyüşü üçün otaq yarat və dostunu dəvət et.',
+    return emptyState('Onlayn oyununuz yoxdur', 'Şahmat, nərd, domino və ya dəniz döyüşü üçün otaq yaradın və dostunuzu dəvət edin.',
       h('a', { class: 'btn btn-ghost', href: '#/oyna/sahmat' }, 'Şahmata başla'));
   }
   return h('ul', { class: 'game-list' }, rooms.map((r) => h('li', null,
@@ -66,7 +66,7 @@ function accountForm(user) {
       }
     },
   },
-  isAuto ? h('p', { class: 'notice' }, 'Hesabına avtomatik ad verilib. İstəsən, öz istifadəçi adını seç.') : null,
+  isAuto ? h('p', { class: 'notice' }, 'Hesabınıza avtomatik ad verilib. İstəsəniz, öz istifadəçi adınızı seçin.') : null,
   h('div', { class: 'field' }, h('label', { for: 'acc-username' }, 'İstifadəçi adı'), username,
     h('p', { class: 'field-hint', id: 'acc-username-hint' }, '3-30 simvol: hərf, rəqəm və alt xətt (_).'), usernameError),
   h('div', { class: 'field' }, h('label', { for: 'acc-display' }, 'Görünən ad (istəyə bağlı)'), display,

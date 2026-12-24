@@ -22,15 +22,15 @@ const p = (t) => `<p>${esc(t)}</p>`;
 const ol = (items) => `<ol class="rules-list">\n${items.map((t) => `          <li>${esc(t)}</li>`).join('\n')}\n        </ol>`;
 const section = (title, ...body) => `        <h2>${esc(title)}</h2>\n        ${body.join('\n        ')}`;
 
-const WITH = 'Kompüterə qarşı qeydiyyatsız oyna: Asan, Orta və Çətin səviyyə var. Bir telefonda, planşetdə və ya kompüterdə iki nəfər növbə ilə də oynamaq olar, buna da hesab lazım deyil. Dostunla onlayn oynamaq üçün hesabına daxil ol, otaq yarat və kodu və ya linki ona göndər: o qoşulan kimi oyun başlayır.';
+const WITH = 'Kompüterə qarşı qeydiyyatsız oynayın: Asan, Orta və Çətin səviyyə var. Bir telefonda, planşetdə və ya kompüterdə iki nəfər növbə ilə də oynamaq olar, buna da hesab lazım deyil. Dostunuzla onlayn oynamaq üçün hesabınıza daxil olun, otaq yaradın və kodu və ya linki ona göndərin: o qoşulan kimi oyun başlayır.';
 
 export const PAGES = [
   {
     slug: 'nerd-oyna', name: 'Nərd', game: 'nerd',
     title: 'Nərd oyna: uzun və qısa nərd, pulsuz | VAZEDGAME',
-    description: 'Uzun və qısa nərdi brauzerdə pulsuz oyna: kompüterə qarşı və ya dostunla onlayn. Yükləmə yoxdur. Qaydalar Azərbaycan dilində.',
-    h1: 'Nərd oyna: uzun və qısa',
-    lead: 'Brauzerdə açılan pulsuz nərd: zəri qabda özün silkələyib atırsan, daşı seçib yerinə qoyursan. Yükləmə və qeydiyyat tələb olunmur.',
+    description: 'Uzun və qısa nərdi brauzerdə pulsuz oynayın: kompüterə qarşı və ya dostunuzla onlayn. Yükləmə yoxdur. Qaydalar Azərbaycan dilində.',
+    h1: 'Nərd oynayın: uzun və qısa',
+    lead: 'Brauzerdə açılan pulsuz nərd: zəri qabda özünüz silkələyib atırsınız, daşı seçib yerinə qoyursunuz. Yükləmə və qeydiyyat tələb olunmur.',
     alt: 'Qoz ağacından nərd lövhəsi, dəri zər qabı, iki zər və daşlar',
     body: [
       section('Kiminlə oynamaq olar', p(WITH)),
@@ -42,9 +42,9 @@ export const PAGES = [
   {
     slug: 'domino-oyna', name: 'Domino', game: 'domino',
     title: 'Domino oyna: 101 və Telefon, pulsuz | VAZEDGAME',
-    description: 'Dominonu brauzerdə pulsuz oyna: 101 və Telefon növləri, kompüterə qarşı və ya dostunla onlayn. Yükləmə yoxdur, qaydalar Azərbaycan dilində.',
-    h1: 'Domino oyna: 101 və Telefon',
-    lead: 'Brauzerdə açılan pulsuz domino. İki növdən birini seç, uyğun daşı masaya qoy, daş yoxdursa, bazardan özün götür.',
+    description: 'Dominonu brauzerdə pulsuz oynayın: 101 və Telefon növləri, kompüterə qarşı və ya dostunuzla onlayn. Yükləmə yoxdur, qaydalar Azərbaycan dilində.',
+    h1: 'Domino oynayın: 101 və Telefon',
+    lead: 'Brauzerdə açılan pulsuz domino. İki növdən birini seçin, uyğun daşı masaya qoyun, daş yoxdursa, bazardan özünüz götürün.',
     alt: 'Parlaq taxta masada ard-arda düzülmüş sümük rəngli domino daşları',
     body: [
       section('Kiminlə oynamaq olar', p(WITH)),
@@ -56,9 +56,9 @@ export const PAGES = [
   {
     slug: 'sahmat-oyna', name: 'Şahmat', game: 'sahmat',
     title: 'Şahmat oyna: kompüterə qarşı və onlayn, pulsuz | VAZEDGAME',
-    description: 'Şahmatı brauzerdə pulsuz oyna: üç çətinlik səviyyəli kompüterə qarşı və ya dostunla onlayn. Yükləmə yoxdur, qaydalar Azərbaycan dilində.',
-    h1: 'Şahmat oyna',
-    lead: 'Brauzerdə açılan pulsuz şahmat: fiquru seçirsən, gedə biləcəyi xanalar işıqlanır. Yeni öyrənən üçün də rahatdır.',
+    description: 'Şahmatı brauzerdə pulsuz oynayın: üç çətinlik səviyyəli kompüterə qarşı və ya dostunuzla onlayn. Yükləmə yoxdur, qaydalar Azərbaycan dilində.',
+    h1: 'Şahmat oynayın',
+    lead: 'Brauzerdə açılan pulsuz şahmat: fiquru seçirsiniz, gedə biləcəyi xanalar işıqlanır. Yeni öyrənən üçün də rahatdır.',
     alt: 'Taxta şahmat lövhəsində ağ şah və qara at',
     body: [
       section('Kiminlə oynamaq olar', p(WITH)),
@@ -71,8 +71,8 @@ export const PAGES = [
       ])),
       section('Xüsusi gedişlər', ol([
         'Rokirovka: şah iki xana topa tərəf gedir, top onun o biri yanına keçir. Şah və həmin top əvvəl tərpənməməli, aralarında fiqur olmamalıdır. Şah hücum altında olanda və ya hücum altındakı xanadan keçəndə rokirovka etmək olmaz.',
-        'Keçərkən vurma: rəqibin piyadası iki xana gedib sənin piyadanın yanında dayanıbsa, dərhal növbəti gedişdə onu bir xana getmiş kimi vura bilərsən.',
-        'Piyada axırıncı cərgəyə çatanda vəzir, top, fil və ya at olur: hansını istədiyini özün seçirsən.',
+        'Keçərkən vurma: rəqibin piyadası iki xana gedib sizin piyadanızın yanında dayanıbsa, dərhal növbəti gedişdə onu bir xana getmiş kimi vura bilərsiniz.',
+        'Piyada axırıncı cərgəyə çatanda vəzir, top, fil və ya at olur: hansını istədiyinizi özünüz seçirsiniz.',
       ])),
       section('Oyun necə bitir', ol([
         'Mat: şah hücum altındadır və xilas yolu yoxdur. Mat edən qalibdir.',
@@ -84,19 +84,19 @@ export const PAGES = [
   {
     slug: 'deniz-doyusu-oyna', name: 'Dəniz döyüşü', game: 'deniz-doyusu',
     title: 'Dəniz döyüşü oyna (Sea Battle), pulsuz | VAZEDGAME',
-    description: 'Dəniz döyüşünü (Sea Battle) brauzerdə pulsuz oyna: gəmilərini gizlət, rəqibinkini tap. Kompüterə qarşı, bir cihazda iki nəfər və ya onlayn.',
-    h1: 'Dəniz döyüşü oyna',
-    lead: 'Məktəb dəftərindən tanış oyun brauzerdə: gəmilərini xanalarda gizlət, sonra rəqibin gəmilərini vuraraq tap. Yükləmə tələb olunmur.',
+    description: 'Dəniz döyüşünü (Sea Battle) brauzerdə pulsuz oynayın: gəmilərinizi gizlədin, rəqibinkini tapın. Kompüterə qarşı, bir cihazda iki nəfər və ya onlayn.',
+    h1: 'Dəniz döyüşü oynayın',
+    lead: 'Məktəb dəftərindən tanış oyun brauzerdə: gəmilərinizi xanalarda gizlədin, sonra rəqibin gəmilərini vuraraq tapın. Yükləmə tələb olunmur.',
     alt: 'Mis xətli dənizdə üstünə qırmızı işarələr sancılmış döyüş gəmisi',
     body: [
       section('Kiminlə oynamaq olar', p(WITH)),
       section('Bir cihazda iki nəfər necə oynayır', p('Gəmilər gizli olmalıdır, ona görə hər növbədən sonra ekran pərdə ilə bağlanır və növbəsi olan oyunçunun adını göstərir. O, cihazı götürüb “Hazıram” düyməsini basanda yalnız öz dənizini və rəqibə atdığı atəşləri görür.')),
       section('Dəniz döyüşünün qaydaları', ol(SEA)),
       section('Gəmiləri necə tapmaq olar', ol([
-        'Əvvəlcə böyük gəmiləri axtar: xanaları üç-üç buraxıb çəpinə atsan, linkor mütləq rast gələcək.',
-        'Gəmiyə dəydinsə, onun düz davamını yoxla: gəmilər heç vaxt əyilmir.',
-        'Batmış gəminin ətrafına atma: gəmilər bir-birinə toxunmur.',
-        'Öz gəmilərini düzəndə hamısını bir küncə yığma, katerləri isə açıq dənizdə tək-tək gizlət.',
+        'Əvvəlcə böyük gəmiləri axtarın: xanaları üç-üç buraxıb çəpinə atsanız, linkor mütləq rast gələcək.',
+        'Gəmiyə dəydinizsə, onun düz davamını yoxlayın: gəmilər heç vaxt əyilmir.',
+        'Batmış gəminin ətrafına atmayın: gəmilər bir-birinə toxunmur.',
+        'Öz gəmilərinizi düzəndə hamısını bir küncə yığmayın, katerləri isə açıq dənizdə tək-tək gizlədin.',
       ])),
     ],
   },

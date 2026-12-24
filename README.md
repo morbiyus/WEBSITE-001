@@ -115,6 +115,7 @@ Preview → TEST Supabase layihəsi, Production → əsas layihə.
   - `011_uc_prices_midasbuy.sql` — UC qiymətləri: Midasbuy (Azərbaycan) qiyməti + 20 %.
   - `012_delta_force.sql` — Delta Force Delta Coin: paketlər, sifarişlər və funksiyalar (UC-dən ayrı cədvəllər). Qiymətlər: Midasbuy (Azərbaycan) qiyməti + 25 %.
   - `013_sea_battle.sql` — Dəniz döyüşü: onlayn otaqlara və kataloqa əlavə olunur; digər masa oyunlarının mətnində bir cihazda iki nəfər rejimi.
+  - `014_polite_catalog_text.sql` — oyunların kataloq mətni “siz” formasında (yalnız mətn).
 - `supabase/rollbacks/` — rollback skriptləri (əl ilə).
 - `supabase/preview/` — yalnız TEST layihəsi üçün (o cümlədən nümunə məhsullar).
 

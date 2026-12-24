@@ -280,6 +280,17 @@ test('a game card opens the game itself, not a page about it', async () => {
   assert.ok(read('js/ui/games.js').includes('#/oyna/'), 'cards link to the game');
 });
 
+test('the site says "siz" to the visitor, never "sən"', () => {
+  const informal = /(?<![\p{L}])(?:sən(?:in|ə|i|dən|də|inlə|indir)?|\p{L}+(?:ırsan|irsən|ursan|ürsən|yırsan|yirsən)|(?:edə |\p{L}+ )?bilərsən|istəsən|əminsən)(?![\p{L}])/iu;
+  const files = [...frontendFiles(), ...walk('api'), ...walk('pages'), 'index.html', 'scripts/pages/build.mjs'];
+  for (const f of files) {
+    read(f).split('\n').forEach((line, i) => {
+      if (/^\s*(?:\/\/|\*|\/\*)/.test(line)) return;
+      assert.ok(!informal.test(line), `${f}:${i + 1} speaks informally: ${line.trim().slice(0, 120)}`);
+    });
+  }
+});
+
 test('the tab bar of phones leads to pages that exist, and nothing sticky hides behind it', () => {
   const layout = read('js/ui/layout.js');
   const main = read('js/main.js');

@@ -171,14 +171,14 @@ export function gearViewer() {
 
   const node = h('section', { class: 'gear', 'aria-labelledby': 'gear-title' },
     h('div', { class: 'gear-copy' },
-      h('h2', { id: 'gear-title', class: 'uc-side-title' }, 'Ləvazimata yaxından bax'),
+      h('h2', { id: 'gear-title', class: 'uc-side-title' }, 'Ləvazimata yaxından baxın'),
       h('div', { class: 'gear-choices', role: 'group', 'aria-label': 'Ləvazimat' }, buttons),
       text,
       h('p', { class: 'gear-note' }, 'Modellər VAZEDGAME üçün hazırlanıb, oyunun rəsmi təsvirləri deyil.')),
     h('div', { class: 'gear-stand' }, dial,
       h('p', { class: 'gear-hint', 'aria-hidden': 'true' },
         s('svg', { viewBox: '0 0 48 16', focusable: 'false' }, s('path', { d: 'M4 6c5 6 35 6 40 0M4 6l-1 6M4 6l6 .6M44 6l1 6M44 6l-6 .6' })),
-        'Fırlatmaq üçün sürüşdür')));
+        'Fırlatmaq üçün sürüşdürün')));
   near.observe(dial);
 
   return { node, cleanup: () => { near.disconnect(); stop(); wanted += 1; } };

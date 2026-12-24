@@ -25,11 +25,11 @@ const motionOK = () => typeof Element.prototype.animate === 'function'
 export const RULES = [
   'Hər oyunçunun 10 × 10 xanalıq dənizi və on gəmisi var: bir linkor (4 xana), iki kreyser (3 xana), üç esmines (2 xana), dörd kater (1 xana).',
   'Əvvəlcə hər kəs gəmilərini öz dənizində gizlədir. Gəmilər düz durur, uzununa və ya eninə; bir-birinə nə yanla, nə də küncdən toxuna bilər.',
-  'Kimin birinci atəş açacağını püşk həll edir. Növbən gələndə rəqibin dənizində bir xana seçirsən.',
-  'Dəysə (qırmızı işarə), yenə atırsan. Boş çıxsa (ağ işarə), növbə rəqibə keçir.',
+  'Kimin birinci atəş açacağını püşk həll edir. Növbəniz gələndə rəqibin dənizində bir xana seçirsiniz.',
+  'Dəysə (qırmızı işarə), yenə atırsınız. Boş çıxsa (ağ işarə), növbə rəqibə keçir.',
   'Gəminin bütün xanaları vurulanda o batır. Ətrafındakı xanalar mütləq boşdur, ona görə özü nöqtə ilə işarələnir və ora atmaq lazım deyil.',
   'Rəqibin bütün gəmilərini birinci batıran qalibdir.',
-  'Düzmək üçün: gəmini sürüklə, ya da gəmini, sonra xananı seç. Çevirmək üçün qoyduğun gəmiyə toxun. Klaviaturada ox düymələri, Enter, R (çevir) və Delete (geri götür) işləyir.',
+  'Düzmək üçün: gəmini sürükləyin, ya da gəmini, sonra xananı seçin. Çevirmək üçün qoyduğunuz gəmiyə toxunun. Klaviaturada ox düymələri, Enter, R (çevir) və Delete (geri götür) işləyir.',
 ];
 
 /** The rules shown on the game page. */
@@ -120,7 +120,7 @@ export function createSeaBoard({ onMove }) {
   PICTURES.forEach((name) => { new Image().src = `${ART}${name}.webp`; });
 
   const target = createField('target', 'Rəqibin dənizi', (cell) => shoot(cell));
-  const own = createField('own', 'Sənin dənizin', (cell) => pressOwn(cell));
+  const own = createField('own', 'Sizin dəniziniz', (cell) => pressOwn(cell));
   // Made once: a button that is being dragged from must stay in the page, or a finger loses it.
   const dockBtns = FLEET.map((len, i) => h('button', {
     type: 'button', class: ['sea-dock-ship', `is-${len}`], onClick: () => pickShip(i),
@@ -136,7 +136,7 @@ export function createSeaBoard({ onMove }) {
   const randomBtn = tool('Təsadüfi düz', () => { draft = randomFleet(); picked = null; note = ''; paint(); });
   const clearBtn = tool('Təmizlə', () => { clearDraft(); paint(); });
   const readyBtn = h('button', { type: 'button', class: 'btn btn-primary sea-ready', onClick: () => submitFleet() }, 'Döyüşə başla');
-  const dock = h('div', { class: 'sea-dock' }, h('p', { class: 'sea-caption' }, 'Gəmilərin'), dockShips,
+  const dock = h('div', { class: 'sea-dock' }, h('p', { class: 'sea-caption' }, 'Gəmiləriniz'), dockShips,
     h('div', { class: 'sea-tools' }, randomBtn, turnBtn, clearBtn), readyBtn);
   const hint = h('p', { class: 'sea-hint', 'aria-live': 'polite' });
   const el = h('div', { class: 'sea-board' }, target.el, own.el, dock, hint);
@@ -224,7 +224,7 @@ export function createSeaBoard({ onMove }) {
       }
     }
     if (best) draft[i] = best.spot;
-    else note = 'Burada çevirməyə yer yoxdur: gəmini əvvəl başqa yerə sürüklə.';
+    else note = 'Burada çevirməyə yer yoxdur: gəmini əvvəl başqa yerə sürükləyin.';
   }
 
   function turnPicked() {
@@ -432,7 +432,7 @@ export function createSeaBoard({ onMove }) {
       'is-miss': () => false, 'is-hit': () => false, 'is-fresh': () => false, 'is-last': () => false, 'is-aimed': () => false, 'is-open': () => false,
     }, (cell) => {
       const i = shipOn(cell);
-      return i !== -1 ? `${SHIP_NAMES[draft[i].len]}, çevirmək üçün seç` : near.has(cell) ? 'gəmiyə bitişikdir' : 'boş';
+      return i !== -1 ? `${SHIP_NAMES[draft[i].len]}, çevirmək üçün seçin` : near.has(cell) ? 'gəmiyə bitişikdir' : 'boş';
     });
     dockBtns.forEach((btn, i) => {
       const down = Boolean(draft[i]) || Boolean(drag && drag.moved && drag.i === i);
@@ -449,8 +449,8 @@ export function createSeaBoard({ onMove }) {
     clearBtn.disabled = left === FLEET.length;
     readyBtn.disabled = left > 0 || sent;
     readyBtn.classList.toggle('is-ready', left === 0);
-    hint.textContent = note || (left === 0 ? 'Donanma yerindədir. Gəmini sürükləyib yerini dəyişə, toxunub çevirə bilərsən.'
-      : picked ? `${SHIP_NAMES[FLEET[picked.i]]} (${FLEET[picked.i]} xana): dənizə sürüklə və ya xananı seç. Qalan gəmi: ${left}.`
+    hint.textContent = note || (left === 0 ? 'Donanma yerindədir. Gəmini sürükləyib yerini dəyişə, toxunub çevirə bilərsiniz.'
+      : picked ? `${SHIP_NAMES[FLEET[picked.i]]} (${FLEET[picked.i]} xana): dənizə sürükləyin və ya xananı seçin. Qalan gəmi: ${left}.`
         : `Qalan gəmi: ${left}.`);
     paintPreview();
   }
@@ -487,7 +487,7 @@ export function createSeaBoard({ onMove }) {
   function lastShots() {
     const { run, you } = view;
     if (view.phase === 'over' || playing) return '';
-    if (!run) return view.turn === you ? 'Püşk sənə düşdü: birinci sən atırsan.' : 'Püşk rəqibə düşdü: birinci o atır.';
+    if (!run) return view.turn === you ? 'Püşk sizə düşdü: birinci siz atırsınız.' : 'Püşk rəqibə düşdü: birinci o atır.';
     const mine = run.player === you;
     const rep = mine ? view.fired : view.taken;
     const hit = new Map(rep.shots.map((x) => [x.cell, x.hit]));
@@ -495,11 +495,11 @@ export function createSeaBoard({ onMove }) {
     const down = rep.sunk.find((ship) => cellsOf(ship).includes(last));
     if (mine) {
       if (!hit.get(last)) return `${cellName(last)}: boş. Növbə rəqibə keçir.`;
-      return `${cellName(last)}: ${down ? `${SHIP_NAMES[down.len].toLowerCase()} batdı` : 'dəydi'}! Yenə at.`;
+      return `${cellName(last)}: ${down ? `${SHIP_NAMES[down.len].toLowerCase()} batdı` : 'dəydi'}! Yenə atın.`;
     }
     const hits = run.cells.filter((cell) => hit.get(cell)).map(cellName).join(', ');
     if (hit.get(last)) return `Rəqib vurdu (${hits}) və yenə atır.`;
-    return `Rəqib ${hits ? `vurdu (${hits}), sonra ` : ''}${cellName(last)} xanasına atdı: boş. Növbə sənindir.`;
+    return `Rəqib ${hits ? `vurdu (${hits}), sonra ` : ''}${cellName(last)} xanasına atdı: boş. Növbə sizindir.`;
   }
 
   function paintSide(fired, taken) {
@@ -513,11 +513,11 @@ export function createSeaBoard({ onMove }) {
       });
       return h('div', { class: 'sea-roster' }, h('p', null, title, h('span', null, `${FLEET.length - sunk.length} qalıb`)), h('div', { class: 'sea-roster-ships', 'aria-hidden': 'true' }, icons));
     };
-    roster.replaceChildren(fleet(ctx.names ? ctx.names[1 - you] : 'Rəqib', fired.sunk), fleet(ctx.names ? ctx.names[you] : 'Sən', taken.sunk));
+    roster.replaceChildren(fleet(ctx.names ? ctx.names[1 - you] : 'Rəqib', fired.sunk), fleet(ctx.names ? ctx.names[you] : 'Siz', taken.sunk));
     const hits = fired.shots.filter((x) => x.hit).length;
     facts.hidden = fired.shots.length === 0;
     facts.replaceChildren(
-      h('div', null, h('dt', null, 'Atəşin'), h('dd', null, String(fired.shots.length))),
+      h('div', null, h('dt', null, 'Atəşiniz'), h('dd', null, String(fired.shots.length))),
       h('div', null, h('dt', null, 'Dəqiqlik'), h('dd', null, `${fired.shots.length ? Math.round((hits / fired.shots.length) * 100) : 0}%`)));
   }
 
@@ -536,7 +536,7 @@ export function createSeaBoard({ onMove }) {
       own.fx.querySelectorAll('.sea-slot, .sea-ship').forEach((node) => node.remove());
       const fired = paintShots(target, 'fired', view.enemy && !playing ? view.enemy : []);
       const taken = paintShots(own, 'taken', view.fleet || []);
-      hint.textContent = place ? 'Gəmilərin gizləndi. Rəqib öz gəmilərini düzür.' : lastShots();
+      hint.textContent = place ? 'Gəmiləriniz gizləndi. Rəqib öz gəmilərini düzür.' : lastShots();
       paintSide(fired, taken);
     }
     score.hidden = place;
@@ -578,8 +578,8 @@ export function createSeaBoard({ onMove }) {
       paint();
       return null;
     },
-    describeTurn: (v) => (v.phase === 'place' ? 'Gəmilərini düz və gizlət.' : v.phase === 'fire' ? 'Rəqibin dənizində bir xana seç.' : ''),
-    describeOpen: () => 'Gəmilərini düz və gizlət.',
+    describeTurn: (v) => (v.phase === 'place' ? 'Gəmilərinizi düzün və gizlədin.' : v.phase === 'fire' ? 'Rəqibin dənizində bir xana seçin.' : ''),
+    describeOpen: () => 'Gəmilərinizi düzün və gizlədin.',
     reset,
   };
 }

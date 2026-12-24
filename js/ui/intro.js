@@ -74,7 +74,7 @@ export async function playIntro(root = document.getElementById('intro')) {
     s('svg', { class: 'intro-sign', viewBox: `0 0 ${w} ${hgt}`, 'aria-hidden': 'true', focusable: 'false' },
       s('mask', { id: 'intro-ink', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: w, height: hgt }, strokes),
       picture),
-    h('p', { class: 'intro-skip', 'aria-hidden': 'true' }, 'Keçmək üçün toxun'));
+    h('p', { class: 'intro-skip', 'aria-hidden': 'true' }, 'Keçmək üçün toxunun'));
 
   let over = false;
   let skip;

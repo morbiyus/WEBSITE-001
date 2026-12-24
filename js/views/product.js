@@ -16,7 +16,7 @@ function orderPanel(p) {
     if (p.kind === 'browser') {
       panel.replaceChildren(
         h('a', { class: 'btn btn-primary btn-large btn-block', href: `#/oyna/${p.slug}` }, 'İndi oyna'),
-        h('p', { class: 'hint' }, 'Pulsuzdur və qeydiyyat tələb etmir. Rekordun bu cihazda saxlanılır.'));
+        h('p', { class: 'hint' }, 'Pulsuzdur və qeydiyyat tələb etmir. Rekordunuz bu cihazda saxlanılır.'));
       return;
     }
     if (p.availability === 'out_of_stock') {
@@ -32,7 +32,7 @@ function orderPanel(p) {
     if (status !== 'auth') {
       panel.replaceChildren(
         h('a', { class: 'btn btn-primary btn-large btn-block', href: `#/giris?geri=${encodeURIComponent(`/mehsul/${p.slug}`)}` }, 'Sifariş üçün daxil ol'),
-        h('p', { class: 'hint' }, 'Hesabın yoxdur? ', h('a', { href: `#/qeydiyyat?geri=${encodeURIComponent(`/mehsul/${p.slug}`)}` }, 'Qeydiyyatdan keç'), '.'));
+        h('p', { class: 'hint' }, 'Hesabınız yoxdur? ', h('a', { href: `#/qeydiyyat?geri=${encodeURIComponent(`/mehsul/${p.slug}`)}` }, 'Qeydiyyatdan keçin'), '.'));
       return;
     }
 
@@ -58,7 +58,7 @@ function orderPanel(p) {
     },
     h('div', { class: 'field' }, h('label', { for: 'order-note' }, 'Satıcıya qeyd (istəyə bağlı)'), note),
     submit,
-    h('p', { class: 'hint' }, 'Kart məlumatı tələb olunmur. Satıcı sifarişi təsdiqləyəndən sonra ödəniş və çatdırılma qaydasını e-poçtuna göndərir.'));
+    h('p', { class: 'hint' }, 'Kart məlumatı tələb olunmur. Satıcı sifarişi təsdiqləyəndən sonra ödəniş və çatdırılma qaydasını e-poçtunuza göndərir.'));
     panel.replaceChildren(form);
   };
 

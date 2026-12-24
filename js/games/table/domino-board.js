@@ -31,7 +31,7 @@ export const RULES = {
   101: [
     'Hər oyunçuya 7 daş paylanır, qalan 14 daş üzüaşağı bazarda qalır.',
     'İlk raundu ən kiçik cüt daş açır: 1-1, yoxdursa 2-2 … 6-6, sonra 0-0. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
-    'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
+    'Uyğun daş yoxdursa, bazardan istədiyiniz daşı özünüz seçirsiniz; bazar boşdursa, pas deyirsiniz.',
     'Daşlarını birinci bitirən qazanır; uduzan əlində qalan xalları özünə yazır (tək 0-0 = 25). Oyun bağlansa, xalı çox olan uduzur.',
     'İlk yazılış ən azı 13 xal olmalıdır: ondan az xal hələ yazılmır.',
     '101 xala çatan oyunu uduzur.',
@@ -41,7 +41,7 @@ export const RULES = {
     'İlk raundu 0-0 olan başlayır; yoxdursa 6-6, 5-5 və s. Sonrakı raundu əvvəlki raundun qalibi başlayır.',
     'Masaya düşən ilk cüt daş "ev"dir. Evin hər iki yanı bağlandıqdan sonra o, yuxarı və aşağı da açılır: oyun dörd tərəfə gedir.',
     'Gedişdən sonra açıq ucların cəmi 5-ə bölünürsə (5, 10, 15…), həmin cəm xal kimi yazılır. Ucdakı cüt daş iki dəfə sayılır.',
-    'Uyğun daş yoxdursa, bazardan istədiyin daşı özün seçirsən; bazar boşdursa, pas deyirsən.',
+    'Uyğun daş yoxdursa, bazardan istədiyiniz daşı özünüz seçirsiniz; bazar boşdursa, pas deyirsiniz.',
     'Daşlarını birinci bitirən rəqibin əlindəki xalları 5-ə qədər aşağı yuvarlaqlaşdırıb yazır (tək 0-0 = 10). Oyun bağlansa, xalı az olan qazanır.',
     '365 xala birinci çatan qalibdir.',
   ],
@@ -60,7 +60,7 @@ export function createDominoBoard({ onMove }) {
   const bazar = h('div', { class: 'dom-bazar', role: 'group', 'aria-label': 'Bazar' });
   const tools = h('div', { class: 'dom-tools' });
   const roundBox = h('div', { class: 'dom-round', hidden: true, role: 'status' });
-  const hand = h('div', { class: 'dom-hand', role: 'group', 'aria-label': 'Sənin daşların' });
+  const hand = h('div', { class: 'dom-hand', role: 'group', 'aria-label': 'Sizin daşlarınız' });
   const el = h('div', { class: 'domino-board' }, opponent, tableWrap, roundBox, bazar, tools, hand);
 
   const variantLabel = h('p', { class: 'dom-variant' });
@@ -83,7 +83,7 @@ export function createDominoBoard({ onMove }) {
   let rulesVariant = null;
 
   /** A player in words: by name when both sit at this device. */
-  const who = (seat) => (ctx.names ? ctx.names[seat] : seat === view.you ? 'Sən' : 'Rəqib');
+  const who = (seat) => (ctx.names ? ctx.names[seat] : seat === view.you ? 'Siz' : 'Rəqib');
   const layout = () => ({ chain: view.chain, house: view.house, arms: view.arms });
   const fits = (tile) => (view.lead ? (tile === view.lead ? ['any'] : []) : placements(layout(), tile));
   const myTurn = () => ctx.canMove && view && !view.roundResult && view.winner === null && view.turn === view.you;
@@ -248,7 +248,7 @@ export function createDominoBoard({ onMove }) {
     const empty = !view.chain.length && !view.house;
     if (empty) anchor = null;
     table.replaceChildren(empty
-      ? h('p', { class: 'dom-empty' }, view.lead && myTurn() ? `Oyunu ${view.lead} ilə sən açırsan.` : myTurn() ? 'İlk daşı sən qoyursan.' : 'Masa boşdur.')
+      ? h('p', { class: 'dom-empty' }, view.lead && myTurn() ? `Oyunu ${view.lead} ilə siz açırsınız.` : myTurn() ? 'İlk daşı siz qoyursunuz.' : 'Masa boşdur.')
       : layoutTable(animate));
   }
 
@@ -322,11 +322,11 @@ export function createDominoBoard({ onMove }) {
 
     paintRound();
     hint.textContent = !mine ? ''
-      : picked ? 'Daşı hansı uca qoyacağını seç: yaşıl “+” yerlərindən birinə toxun.'
-        : view.lead ? `Oyunu ${view.lead} ilə aç.`
-          : canPlay() ? 'Uyğun daşlardan birini seç.'
-            : view.boneyardCount ? 'Uyğun daş yoxdur: bazardan istədiyin daşı seç.'
-              : 'Uyğun daş yoxdur və bazar boşdur: pas de.';
+      : picked ? 'Daşı hansı uca qoyacağınızı seçin: yaşıl “+” yerlərindən birinə toxunun.'
+        : view.lead ? `Oyunu ${view.lead} ilə açın.`
+          : canPlay() ? 'Uyğun daşlardan birini seçin.'
+            : view.boneyardCount ? 'Uyğun daş yoxdur: bazardan istədiyiniz daşı seçin.'
+              : 'Uyğun daş yoxdur və bazar boşdur: pas deyin.';
     paintScores();
   }
 
@@ -353,19 +353,21 @@ export function createDominoBoard({ onMove }) {
           : `${lost}: ${rr.points} xal yazıldı.`;
       }
     } else if (rr.reason === 'target') {
-      title = rr.winner === you ? `${view.target} xala çatdın!` : `Rəqib ${view.target} xala çatdı`;
+      title = rr.winner === you ? `${view.target} xala çatdınız!` : `Rəqib ${view.target} xala çatdı`;
       text = '';
     } else if (view.variant === 'telefon') {
-      title = rr.winner === null ? 'Heç-heçə: xal yazılmadı' : rr.winner === you ? `Raundu qazandın: +${rr.points}` : `Rəqib raundu qazandı: +${rr.points}`;
+      title = rr.winner === null ? 'Heç-heçə: xal yazılmadı' : rr.winner === you ? `Raundu qazandınız: +${rr.points}` : `Rəqib raundu qazandı: +${rr.points}`;
       text = rr.winner === null ? 'Oyun bağlandı və xallar bərabərdir.'
-        : `${rr.winner === you ? 'Sən' : 'Rəqib'} ${rr.reason === 'blocked' ? 'oyun bağlananda az xalla qaldı' : 'daşlarını bitirdi'}. Əldə qalan ${rr.raw} xal ${rr.points} kimi yazıldı.`;
+        : `${rr.winner === you
+          ? (rr.reason === 'blocked' ? 'Siz oyun bağlananda az xalla qaldınız' : 'Siz daşlarınızı bitirdiniz')
+          : (rr.reason === 'blocked' ? 'Rəqib oyun bağlananda az xalla qaldı' : 'Rəqib daşlarını bitirdi')}. Əldə qalan ${rr.raw} xal ${rr.points} kimi yazıldı.`;
     } else {
       const loserYou = rr.loser === you;
-      title = rr.winner === null ? 'Heç-heçə: xal yazılmadı' : rr.winner === you ? 'Raundu qazandın' : 'Rəqib raundu qazandı';
+      title = rr.winner === null ? 'Heç-heçə: xal yazılmadı' : rr.winner === you ? 'Raundu qazandınız' : 'Rəqib raundu qazandı';
       text = rr.winner === null ? 'Oyun bağlandı və xallar bərabərdir.'
         : rr.points === 0 && rr.raw > 0
-          ? `${loserYou ? 'Sənin' : 'Rəqibin'} əlində ${rr.raw} xal qaldı, amma ilk yazılış ən azı 13 olmalıdır: yazılmadı.`
-          : `${loserYou ? 'Sənə' : 'Rəqibə'} ${rr.points} xal yazıldı.`;
+          ? `${loserYou ? 'Sizin əlinizdə' : 'Rəqibin əlində'} ${rr.raw} xal qaldı, amma ilk yazılış ən azı 13 olmalıdır: yazılmadı.`
+          : `${loserYou ? 'Sizə' : 'Rəqibə'} ${rr.points} xal yazıldı.`;
     }
     roundBox.replaceChildren(...[
       h('p', { class: 'dom-round-title' }, title),

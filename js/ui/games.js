@@ -7,12 +7,12 @@ import { cover } from './components.js';
 /** The board games: they are known without the catalog, so the home page shows them at once. */
 export const TABLE_GAMES = [
   { slug: 'sahmat', title: 'Şahmat', summary: 'Klassik qaydalar, üç çətinlik səviyyəsi.' },
-  { slug: 'nerd', title: 'Nərd', summary: 'Uzun və qısa nərd: zəri qabla at, daşları evə gətir.' },
+  { slug: 'nerd', title: 'Nərd', summary: 'Uzun və qısa nərd: zəri qabla atın, daşları evə gətirin.' },
   { slug: 'domino', title: 'Domino', summary: 'İki növ: 101 və Telefon.' },
-  { slug: 'deniz-doyusu', title: 'Dəniz döyüşü', summary: 'Gəmilərini gizlət, rəqibinkini vuraraq tap.' },
+  { slug: 'deniz-doyusu', title: 'Dəniz döyüşü', summary: 'Gəmilərinizi gizlədin, rəqibinkini vuraraq tapın.' },
 ];
 
-export const TABLE_LEAD = 'Kompüterə qarşı, bir cihazda iki nəfər və ya dostunla onlayn.';
+export const TABLE_LEAD = 'Kompüterə qarşı, bir cihazda iki nəfər və ya dostunuzla onlayn.';
 
 export const isTableGame = (p) => TABLE_GAMES.some((g) => g.slug === p.slug);
 

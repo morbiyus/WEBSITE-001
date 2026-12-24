@@ -76,7 +76,7 @@ function gamesSection(products, cleanups) {
   const games = products.filter((p) => p.kind === 'browser' && !isTableGame(p));
   if (!games.length) return null;
   return h('section', { class: 'section container', 'aria-labelledby': 'games-title' },
-    sectionHead('Sürətli oyunlar', { id: 'games-title', lead: 'Tək oyna, rekordunu yenilə. Qeydiyyat lazım deyil.' }),
+    sectionHead('Sürətli oyunlar', { id: 'games-title', lead: 'Tək oynayın, rekordunuzu yeniləyin. Qeydiyyat lazım deyil.' }),
     gameGrid(games, cleanups));
 }
 
@@ -91,9 +91,9 @@ function storeSection(products) {
 
 function stepsSection() {
   const steps = [
-    ['Seç', 'Kataloqda platformanı, regionu və qiyməti müqayisə et.'],
-    ['Sifariş ver', 'Hesabına daxil ol və sifarişi təsdiqlə. Kart məlumatı tələb olunmur.'],
-    ['Al', 'Satıcı sifarişi təsdiqləyir, ödəniş və çatdırılma e-poçtla razılaşdırılır. Statusu profilində izlə.'],
+    ['Seçin', 'Kataloqda platformanı, regionu və qiyməti müqayisə edin.'],
+    ['Sifariş verin', 'Hesabınıza daxil olun və sifarişi təsdiqləyin. Kart məlumatı tələb olunmur.'],
+    ['Al', 'Satıcı sifarişi təsdiqləyir, ödəniş və çatdırılma e-poçtla razılaşdırılır. Statusu profilinizdə izləyin.'],
   ];
   return h('section', { class: 'section container', 'aria-labelledby': 'steps-title' },
     sectionHead('Sifariş necə işləyir', { id: 'steps-title', href: '#/nece-isleyir', linkText: 'Ətraflı' }),

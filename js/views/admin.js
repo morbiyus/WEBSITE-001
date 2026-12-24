@@ -464,7 +464,7 @@ export async function adminView({ query }) {
   return {
     title: 'Admin',
     node: h('div', { class: 'page-admin' },
-      pageHead('Admin paneli', 'Bütün sifarişləri bir siyahıda gör, üstünə klikləyib öz bölməsində idarə et. UC və Delta Coin qiymətləri və kataloq da buradadır.'),
+      pageHead('Admin paneli', 'Bütün sifarişləri bir siyahıda görün, üstünə klikləyib öz bölməsində idarə edin. UC və Delta Coin qiymətləri və kataloq da buradadır.'),
       h('div', { class: 'container' }, tabs, current[3](query))),
   };
 }
