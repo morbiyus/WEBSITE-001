@@ -24,6 +24,8 @@ const CLAIM_AFTER_MS = 3 * 60 * 1000 + 5000;
 const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 const NAMES_KEY = 'vg_table_names';
 const TURNING_KEY = 'vg_table_turning';
+const MODE_KEY = 'vg_table_mode';
+const MODES = [['ai', 'Kompüter'], ['duo', 'İki nəfər'], ['online', 'Onlayn']];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const motionOK = () => typeof Element.prototype.animate === 'function'
   && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -54,21 +56,21 @@ function resultText(gameId, result, you) {
   if (result.reason === 'idle') {
     const mins = Math.round((GAMES[gameId].idleLimitMs || 2 * 60 * 1000) / 60000);
     return ['Oyun ləğv olundu', result.idle === you
-      ? `Növbəndə ${mins} dəqiqə ərzində gediş etmədin.`
+      ? `Növbənizdə ${mins} dəqiqə ərzində gediş etmədiniz.`
       : `Rəqib növbəsində ${mins} dəqiqə ərzində gediş etmədi.`];
   }
   if (result.winner === null) return ['Heç-heçə', drawText(result.reason)];
   const detail = {
-    checkmate: won ? 'Şah-mat verdin.' : 'Sənə şah-mat verildi.',
-    resign: won ? 'Rəqib təslim oldu.' : 'Təslim oldun.',
-    timeout: won ? 'Rəqib vaxtında gediş etmədi.' : 'Vaxtında gediş etmədin.',
-    mars: won ? 'Mars! Rəqib bir daş da çıxara bilmədi, qələbə iki xal sayılır.' : 'Mars: bir daş da çıxara bilmədin.',
-    koks: won ? 'Koks! Rəqib bir daş da çıxarmadı, daşı hələ barda və ya sənin evində qaldı: qələbə üç xal sayılır.' : 'Koks: bir daş da çıxara bilmədin, daşın rəqibin evində və ya barda qaldı.',
-    normal: won ? 'Bütün daşlarını birinci çıxardın.' : 'Rəqib daşlarını birinci çıxardı.',
-    score: won ? '101 xala birinci sən çatdın.' : 'Rəqib 101 xala birinci çatdı.',
-    101: won ? 'Rəqibin cərimə xalı 101-ə çatdı.' : 'Cərimə xalın 101-ə çatdı.',
-    telefon: won ? '365 xala birinci sən çatdın.' : 'Rəqib 365 xala birinci çatdı.',
-    fleet: won ? 'Rəqibin bütün gəmilərini batırdın.' : 'Rəqib bütün gəmilərini batırdı.',
+    checkmate: won ? 'Şah-mat verdiniz.' : 'Sizə şah-mat verildi.',
+    resign: won ? 'Rəqib təslim oldu.' : 'Təslim oldunuz.',
+    timeout: won ? 'Rəqib vaxtında gediş etmədi.' : 'Vaxtında gediş etmədiniz.',
+    mars: won ? 'Mars! Rəqib bir daş da çıxara bilmədi, qələbə iki xal sayılır.' : 'Mars: bir daş da çıxara bilmədiniz.',
+    koks: won ? 'Koks! Rəqib bir daş da çıxarmadı, daşı hələ barda və ya sizin evinizdə qaldı: qələbə üç xal sayılır.' : 'Koks: bir daş da çıxara bilmədiniz, daşınız rəqibin evində və ya barda qaldı.',
+    normal: won ? 'Bütün daşlarınızı birinci çıxardınız.' : 'Rəqib daşlarını birinci çıxardı.',
+    score: won ? '101 xala birinci siz çatdınız.' : 'Rəqib 101 xala birinci çatdı.',
+    101: won ? 'Rəqibin cərimə xalı 101-ə çatdı.' : 'Cərimə xalınız 101-ə çatdı.',
+    telefon: won ? '365 xala birinci siz çatdınız.' : 'Rəqib 365 xala birinci çatdı.',
+    fleet: won ? 'Rəqibin bütün gəmilərini batırdınız.' : 'Rəqib bütün gəmilərinizi batırdı.',
   }[result.reason] || '';
   return [won ? 'Qələbə!' : 'Məğlubiyyət', detail];
 }
@@ -132,7 +134,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     const left = Math.max(0, deadline.at - Date.now());
     const sec = Math.ceil(left / 1000);
     clock.hidden = false;
-    clock.textContent = `${deadline.mine ? 'Gediş üçün vaxtın' : 'Rəqibin vaxtı'}: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    clock.textContent = `${deadline.mine ? 'Gediş üçün vaxtınız' : 'Rəqibin vaxtı'}: ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
     clock.classList.toggle('is-mine', deadline.mine);
     clock.classList.toggle('is-urgent', sec <= 30);
     if (left > 0) return;
@@ -160,7 +162,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
       // Left on the player's turn for too long: that game is called off.
       writeJson(storeKey, null);
       saved = null;
-      if (!notice) notice = `Yarımçıq oyun ləğv olundu: növbəndə ${idleMinutes} dəqiqə ərzində gediş edilmədi.`;
+      if (!notice) notice = `Yarımçıq oyun ləğv olundu: növbənizdə ${idleMinutes} dəqiqə ərzində gediş edilmədi.`;
     }
     const vsForm = h('form', {
       class: 'mode-form',
@@ -172,7 +174,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
       },
     },
     segmented('level', 'Çətinlik', LEVELS, 'medium'),
-    gameId === 'sahmat' ? segmented('color', 'Rəngin', [['w', 'Ağ'], ['b', 'Qara'], ['r', 'Təsadüfi']], 'w') : null,
+    gameId === 'sahmat' ? segmented('color', 'Rənginiz', [['w', 'Ağ'], ['b', 'Qara'], ['r', 'Təsadüfi']], 'w') : null,
     h('div', { class: 'mode-buttons' },
       h('button', { type: 'submit', class: 'btn btn-primary btn-large' }, 'Oyuna başla'),
       saved && saved.state
@@ -222,21 +224,31 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         h('details', { class: 'rules' }, h('summary', null, `${game.title}: oyunun qaydaları`), rules()));
     }
 
-    stage.replaceChildren(h('div', { class: 'mode-grid' },
+    // Wide screens show the three modes side by side. On a phone they are tabs
+    // (css: .mode-grid[data-mode]); an invitation opens on its own tab.
+    const lastMode = MODES.some(([id]) => id === readJson(MODE_KEY)) ? readJson(MODE_KEY) : 'ai';
+    const modeTabs = h('div', { class: 'mode-tabs' }, segmented('mode', 'Kiminlə oynayırsınız?', MODES, code ? 'online' : lastMode));
+    modeTabs.addEventListener('change', () => {
+      grid.dataset.mode = picked(modeTabs, 'mode');
+      writeJson(MODE_KEY, grid.dataset.mode);
+    });
+    const grid = h('div', { class: 'mode-grid', dataset: { mode: code ? 'online' : lastMode } },
       notice ? h('p', { class: 'notice mode-notice', role: 'alert' }, notice) : null,
       variantPick,
-      card('Kompüterə qarşı', 'Dərhal başla, hesab tələb olunmur. Oyun bu brauzerdə yadda qalır.', vsForm, 'mode-card-ai'),
+      modeTabs,
+      card('Kompüterə qarşı', 'Dərhal başlayın, hesab tələb olunmur. Oyun bu brauzerdə yadda qalır.', vsForm, 'mode-card-ai'),
       card('Bir cihazda iki nəfər', game.hidden
         ? 'Telefonu, tableti və ya kompüteri növbə ilə bir-birinizə verin: aradakı pərdə rəqibin tərəfini gizlədir. Hesab tələb olunmur.'
         : 'Bir telefonda, planşetdə və ya kompüterdə növbə ilə oynayın. Hesab tələb olunmur.', duoForm, 'mode-card-duo'),
-      card('Dostunla onlayn', 'Otaq yarat və dəvət linkini göndər, ya da dostunun kodunu daxil et. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online')));
+      card('Dostunuzla onlayn', 'Otaq yaradın və dəvət linkini göndərin, ya da dostunuzun kodunu daxil edin. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online'));
+    stage.replaceChildren(grid);
 
     whenSessionKnown().then((session) => {
       if (disposed || mode !== 'menu') return;
       if (session.status !== 'auth') {
         const back = encodeURIComponent(`/oyna/${gameId}${code ? `?kod=${code}` : ''}`);
         onlineBody.replaceChildren(
-          h('p', { class: 'hint' }, 'Onlayn oyun üçün hesabına daxil ol.'),
+          h('p', { class: 'hint' }, 'Onlayn oyun üçün hesabınıza daxil olun.'),
           h('div', { class: 'mode-buttons' },
             h('a', { class: 'btn btn-primary', href: `#/giris?geri=${back}` }, 'Daxil ol'),
             h('a', { class: 'btn btn-ghost', href: `#/qeydiyyat?geri=${back}` }, 'Qeydiyyat')));
@@ -264,14 +276,14 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
             busy(joinBtn, () => joinRoom(value));
           },
         },
-        h('label', { for: `${gameId}-code` }, 'Dostunun kodu'),
+        h('label', { for: `${gameId}-code` }, 'Dostunuzun kodu'),
         h('div', { class: 'join-row' }, codeInput, joinBtn),
-        h('p', { class: 'field-hint', id: `${gameId}-code-hint` }, 'Kodu otağı yaradan dostun göndərir.')),
+        h('p', { class: 'field-hint', id: `${gameId}-code-hint` }, 'Kodu otağı yaradan dostunuz göndərir.')),
         mine);
       get('/api/rooms?list=1').then((data) => {
         const open = (data.rooms || []).filter((r) => r.game === gameId && r.status !== 'finished');
         if (!open.length || disposed || mode !== 'menu') return;
-        mine.replaceChildren(h('h3', null, 'Davam edən oyunların'), h('ul', { class: 'room-list' }, open.map((r) => h('li', null,
+        mine.replaceChildren(h('h3', null, 'Davam edən oyunlarınız'), h('ul', { class: 'room-list' }, open.map((r) => h('li', null,
           h('span', { class: 'room-code' }, r.code),
           h('span', { class: 'room-opp' }, r.status === 'waiting' ? 'rəqib gözlənilir' : `rəqib: ${r.opponent || '—'}`),
           h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => openRoom(r.id) }, 'Aç')))));
@@ -320,7 +332,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
       class: ['player', seat === room.you && !room.names && 'is-you', room.status === 'playing' && turn === seat && 'is-turn'],
     },
     h('span', { class: ['player-mark', `seat-${gameId}-${seat}`], 'aria-hidden': 'true' }),
-    h('span', { class: 'player-name' }, names[seat] || 'gözlənilir', seat === room.you && mode === 'online' ? ' (sən)' : ''),
+    h('span', { class: 'player-name' }, names[seat] || 'gözlənilir', seat === room.you && mode === 'online' ? ' (siz)' : ''),
     h('span', { class: 'player-seat' }, seatLabel(seat)))));
   }
 
@@ -342,7 +354,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
       text = `${title}${/[.!?]$/.test(title) ? '' : '.'} ${detail}`;
     } else if (turn === 'either') text = board.describeOpen ? board.describeOpen(room.state) : '';
     else if (room.names) text = `Növbə: ${room.names[turn]}.${turn === room.you ? ` ${what}` : ''}`;
-    else if (turn === room.you) text = `Sənin növbən. ${what}`;
+    else if (turn === room.you) text = `Sizin növbəniz. ${what}`;
     else text = thinking ? 'Kompüter düşünür...' : 'Rəqibin növbəsi.';
     status.textContent = text.trim();
     status.classList.toggle('is-your-turn', room.status === 'playing' && turn === room.you);
@@ -364,7 +376,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         onClick: () => {
           if (resign.dataset.armed) return doResign();
           resign.dataset.armed = '1';
-          resign.textContent = 'Əminsən? Təsdiqlə';
+          resign.textContent = 'Əminsiniz? Təsdiqləyin';
           setTimeout(() => { delete resign.dataset.armed; resign.textContent = 'Təslim ol'; }, 4000);
         },
       }, 'Təslim ol');
@@ -407,12 +419,12 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         room.status === 'playing' && idleLimit
           ? h('p', { class: 'field-hint' }, `Növbəsində ${idleMinutes} dəqiqə ərzində gediş etməyən olsa, oyun ləğv olunur.`)
           : room.status === 'playing' && room.turn !== room.you && room.turn !== 'either' && !canClaim(room)
-            ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsən.')
+            ? h('p', { class: 'field-hint' }, 'Rəqib 3 dəqiqə gediş etməsə, qələbəni tələb edə bilərsiniz.')
             : null].filter(Boolean));
     } else if (room.names) {
       roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Bir cihazda iki nəfər.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''} Oyun bu brauzerdə yadda qalır.`));
     } else {
-      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}${idleLimit && room.status === 'playing' ? ` Növbəndə ${idleMinutes} dəqiqə ərzində gediş etməsən, oyun ləğv olunur.` : ''}`));
+      roomInfo.replaceChildren(h('p', { class: 'field-hint' }, `Kompüter: ${LEVEL_NAME[local.level] || 'Orta'} səviyyə.${variants ? ` Oyun növü: ${variantName(local.state.variant)}.` : ''}${idleLimit && room.status === 'playing' ? ` Növbənizdə ${idleMinutes} dəqiqə ərzində gediş etməsəniz, oyun ləğv olunur.` : ''}`));
     }
   }
 
@@ -577,7 +589,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
   }
 
   // ---------------- against the computer ----------------
-  const names = () => ['Sən', `Kompüter (${(LEVEL_NAME[local.level] || 'Orta').toLowerCase()})`];
+  const names = () => ['Siz', `Kompüter (${(LEVEL_NAME[local.level] || 'Orta').toLowerCase()})`];
 
   function localRoom() {
     const state = local.state;
@@ -675,14 +687,14 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         toast('Dəvət linki kopyalandı.', { tone: 'success' });
       } catch {
         linkInput.select();
-        toast('Linki seçdik: kopyalamaq üçün Ctrl+C (və ya Cmd+C) bas.');
+        toast('Linki seçdik: kopyalamaq üçün Ctrl+C (və ya Cmd+C) basın.');
       }
     };
     stage.replaceChildren(h('section', { class: 'invite', 'aria-labelledby': `${gameId}-invite-title` },
       eagle({ class: 'invite-mark' }),
       h('h2', { id: `${gameId}-invite-title` }, 'Rəqib gözlənilir'),
       variants && room.state.variant ? h('p', { class: 'invite-variant' }, `${game.title}: ${variantName(room.state.variant)}`) : null,
-      h('p', { class: 'mode-text' }, 'Bu kodu və ya linki dostuna göndər. O qoşulan kimi oyun bu səhifədə başlayacaq.'),
+      h('p', { class: 'mode-text' }, 'Bu kodu və ya linki dostunuza göndərin. O qoşulan kimi oyun bu səhifədə başlayacaq.'),
       h('p', { class: 'invite-code', 'aria-label': `Otaq kodu ${room.code.split('').join(' ')}` }, room.code.split('').map((c) => h('span', null, c))),
       h('div', { class: 'invite-row' }, linkInput,
         h('button', { type: 'button', class: 'btn btn-primary', onClick: copy }, 'Linki kopyala'),
@@ -724,7 +736,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
 
   function onlineError(err) {
     if (err.code === 'NOT_AUTHENTICATED') {
-      showMenu({ notice: 'Sessiyanın müddəti bitib. Onlayn oyuna davam etmək üçün yenidən daxil ol.' });
+      showMenu({ notice: 'Sessiyanın müddəti bitib. Onlayn oyuna davam etmək üçün yenidən daxil olun.' });
       return;
     }
     toast(err.message, { tone: 'error' });
@@ -831,7 +843,7 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
     whenSessionKnown().then((session) => {
       if (disposed) return;
       if (session.status !== 'auth') {
-        showMenu({ notice: 'Onlayn oyuna qoşulmaq üçün hesabına daxil ol.', code: CODE.test(code) ? code : '' });
+        showMenu({ notice: 'Onlayn oyuna qoşulmaq üçün hesabınıza daxil olun.', code: CODE.test(code) ? code : '' });
         return;
       }
       if (roomId) openRoom(roomId);

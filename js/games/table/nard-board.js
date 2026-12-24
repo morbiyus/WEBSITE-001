@@ -52,15 +52,15 @@ const readTheme = () => {
   return THEMES.some(([id]) => id === t) ? t : THEMES[0][0];
 };
 
-const OPENING = 'Kim başlayır: qabdan iki zər atılır, biri sənin, biri rəqibin. Böyük düşən başlayır və ilk gedişi elə həmin iki rəqəmlə oynayır. Bərabər düşsə, zər yenidən atılır.';
-const CONTROLS = 'İdarə: qabı basıb saxla, silkələ və burax, zər masaya atılır (“Zəri at” düyməsi də var; “Avtomatik at” açıq olanda zər öz-özünə atılır). Sonra daşı seç, işıqlanan nöqtəni seç. İki zəri bir daşla oynamaq üçün birbaşa son nöqtəni seçmək olar. Bütün zərlər oynananda növbə özü rəqibə keçir; o vaxta qədər səhvi “Geri al” ilə düzəltmək olar. Növbəsində 2 dəqiqə ərzində heç nə etməyən olsa, oyun ləğv olunur (bir cihazda iki nəfər oynayanda vaxt məhdudiyyəti yoxdur).';
+const OPENING = 'Kim başlayır: qabdan iki zər atılır, biri sizin, biri rəqibin. Böyük düşən başlayır və ilk gedişi elə həmin iki rəqəmlə oynayır. Bərabər düşsə, zər yenidən atılır.';
+const CONTROLS = 'İdarə: qabı basıb saxlayın, silkələyin və buraxın, zər masaya atılır (“Zəri at” düyməsi də var; “Avtomatik at” açıq olanda zər öz-özünə atılır). Sonra daşı seçin, işıqlanan nöqtəni seçin. İki zəri bir daşla oynamaq üçün birbaşa son nöqtəni seçmək olar. Bütün zərlər oynananda növbə özü rəqibə keçir; o vaxta qədər səhvi “Geri al” ilə düzəltmək olar. Növbəsində 2 dəqiqə ərzində heç nə etməyən olsa, oyun ləğv olunur (bir cihazda iki nəfər oynayanda vaxt məhdudiyyəti yoxdur).';
 export const RULES = {
   uzun: [
-    'Hər oyunçunun 15 daşı var və hamısı “baş”da başlayır: sənin daşların öz tərəfindən sağ yuxarı küncdə, rəqibinki də onun öz tərəfindən sağ yuxarıda (sənə görə sol aşağıda).',
-    'Hər iki tərəf eyni istiqamətdə, saat əqrəbinin əksinə gedir. Sənin daşların yuxarı cərgə ilə sola, sonra aşağı cərgə ilə sağa, sağ aşağıdakı evinə (1–6-cı nöqtələr) gedir. Rəqib də öz tərəfindən eyni yolu gedir.',
+    'Hər oyunçunun 15 daşı var və hamısı “baş”da başlayır: sizin daşlarınız öz tərəfinizdən sağ yuxarı küncdə, rəqibinki də onun öz tərəfindən sağ yuxarıda (sizə görə sol aşağıda).',
+    'Hər iki tərəf eyni istiqamətdə, saat əqrəbinin əksinə gedir. Sizin daşlarınız yuxarı cərgə ilə sola, sonra aşağı cərgə ilə sağa, sağ aşağıdakı evinizə (1–6-cı nöqtələr) gedir. Rəqib də öz tərəfindən eyni yolu gedir.',
     OPENING,
     'Daş zərdəki rəqəm qədər irəliləyir. Hər zər ayrı gedişdir; iki zəri bir daşla da oynamaq olar. Cüt düşəndə (məsələn, 4-4) dörd gediş edilir.',
-    'Vurmaq yoxdur: rəqibin heç olmasa bir daşı olan nöqtəyə daş qoymaq olmaz. Boş nöqtəyə və öz daşlarının üstünə getmək olar.',
+    'Vurmaq yoxdur: rəqibin heç olmasa bir daşı olan nöqtəyə daş qoymaq olmaz. Boş nöqtəyə və öz daşlarınızın üstünə getmək olar.',
     'Başdan hər gedişdə yalnız bir daş götürülür. İstisna: ilk gedişdə 6-6, 4-4 və ya 3-3 düşsə, başdan iki daş götürmək olar.',
     'Ardıcıl altı nöqtəni tutub çəpər qurmaq olar, amma yalnız rəqibin heç olmasa bir daşı artıq o çəpəri keçibsə. Rəqibin bütün daşlarını bağlayan çəpər qadağandır.',
     'Oynana bilən bütün zərləri oynamaq məcburidir. Yalnız birini oynamaq mümkündürsə, böyüyü oynanılır. Heç bir gediş yoxdursa, növbə rəqibə keçir.',
@@ -69,14 +69,14 @@ export const RULES = {
     CONTROLS,
   ],
   qisa: [
-    'Hər oyunçunun 15 daşı var. Sənin daşların lövhə boyunca sağ aşağıdakı evinə (1–6-cı nöqtələr) doğru gedir, rəqibin daşları isə əks istiqamətdə.',
+    'Hər oyunçunun 15 daşı var. Sizin daşlarınız lövhə boyunca sağ aşağıdakı evinizə (1–6-cı nöqtələr) doğru gedir, rəqibin daşları isə əks istiqamətdə.',
     OPENING,
     'Daş zərdəki rəqəm qədər irəliləyir. Hər zər ayrı gedişdir; iki zəri bir daşla da oynamaq olar. Cüt düşəndə (məsələn, 4-4) dörd gediş edilir.',
-    'Daş boş nöqtəyə, öz daşlarının yanına və ya rəqibin tək daşı olan nöqtəyə gedə bilər. Rəqibin iki və daha çox daşı olan nöqtə bağlıdır.',
+    'Daş boş nöqtəyə, öz daşlarınızın yanına və ya rəqibin tək daşı olan nöqtəyə gedə bilər. Rəqibin iki və daha çox daşı olan nöqtə bağlıdır.',
     'Rəqibin tək daşının üstünə düşən daş onu vurur: vurulan daş bara (ortadakı zolağa) çıxır. Barda daşı olan oyunçu əvvəlcə onu rəqibin evinə qaytarmalıdır, o vaxta qədər başqa daş oynaya bilməz.',
     'Oynana bilən bütün zərləri oynamaq məcburidir. Yalnız birini oynamaq mümkündürsə, böyüyü oynanılır. Heç bir gediş yoxdursa, növbə rəqibə keçir.',
     'Bütün 15 daş evə gələndən sonra daşları lövhədən çıxarmaq olar. Zər daşın nöqtəsindən böyükdürsə və daha yuxarı nöqtədə daş qalmayıbsa, ən yuxarıdakı daş çıxarılır.',
-    'Bütün daşlarını birinci çıxaran qalibdir: adi qələbə 1 xal, mars (rəqib bir daş da çıxarmayıb) 2 xal, koks (üstəlik rəqibin daşı hələ barda və ya sənin evindədir) 3 xal.',
+    'Bütün daşlarını birinci çıxaran qalibdir: adi qələbə 1 xal, mars (rəqib bir daş da çıxarmayıb) 2 xal, koks (üstəlik rəqibin daşı hələ barda və ya sizin evinizdədir) 3 xal.',
     CONTROLS,
   ],
 };
@@ -98,13 +98,13 @@ function historyLine(x, you, names) {
   if (x.opening) {
     const [white, black] = x.opening;
     const [me, them] = you === 0 ? [white, black] : [black, white];
-    return `Başlanğıc zəri: sən ${me}, rəqib ${them}. ${mine ? 'Birinci sən oynayırsan.' : 'Birinci rəqib oynayır.'}`;
+    return `Başlanğıc zəri: siz ${me}, rəqib ${them}. ${mine ? 'Birinci siz oynayırsınız.' : 'Birinci rəqib oynayır.'}`;
   }
   if (!x.rolled) return '';
   const roll = `${x.rolled[0]} və ${x.rolled[1]}`;
-  if (x.passed) return mine ? `Sən ${roll} atdın: gediş yox idi, növbə rəqibə keçdi.` : `Rəqib ${roll} atdı: gediş yox idi, növbə sənə keçdi.`;
-  const hits = x.hits ? (mine ? ` Rəqibin ${x.hits} daşını vurdun.` : ` Sənin ${x.hits} daşını vurdu.`) : '';
-  return mine ? `Sən ${roll} atdın.${hits}` : `Rəqib ${roll} atdı.${hits}`;
+  if (x.passed) return mine ? `Siz ${roll} atdınız: gediş yox idi, növbə rəqibə keçdi.` : `Rəqib ${roll} atdı: gediş yox idi, növbə sizə keçdi.`;
+  const hits = x.hits ? (mine ? ` Rəqibin ${x.hits} daşını vurdunuz.` : ` Sizin ${x.hits} daşınızı vurdu.`) : '';
+  return mine ? `Siz ${roll} atdınız.${hits}` : `Rəqib ${roll} atdı.${hits}`;
 }
 
 function geom(d) {
@@ -149,7 +149,7 @@ export function createNardBoard({ onMove }) {
   const rollBtn = h('button', { type: 'button', class: 'btn btn-primary btn-small', onClick: () => autoThrow() }, 'Zəri at');
   const autoBtn = h('button', {
     type: 'button', class: 'btn btn-ghost btn-small nard-auto', 'aria-pressed': 'false',
-    title: 'Açıq olanda növbən gələn kimi zər öz-özünə atılır', onClick: () => toggleAuto(),
+    title: 'Açıq olanda növbəniz gələn kimi zər öz-özünə atılır', onClick: () => toggleAuto(),
   }, 'Avtomatik at');
   const rollRow = h('div', { class: 'side-actions' }, rollBtn, autoBtn);
   const undoBtn = h('button', { type: 'button', class: 'btn btn-ghost btn-small', onClick: () => undo() }, 'Geri al');
@@ -419,7 +419,7 @@ export function createNardBoard({ onMove }) {
       role: mine ? 'button' : null,
       tabindex: mine ? '-1' : null,
       dataset: mine ? { key: 'cup' } : null,
-      'aria-label': mine ? 'Zər qabı: basıb saxla, silkələ və burax, zər atılacaq' : null,
+      'aria-label': mine ? 'Zər qabı: basıb saxlayın, silkələyin və buraxın, zər atılacaq' : null,
       'aria-hidden': mine ? null : 'true',
     }, s('g', { class: 'cup-shake' }, cupArt()));
     if (mine) wireCup(g, at);
@@ -491,7 +491,7 @@ export function createNardBoard({ onMove }) {
       const g = s('g', {
         class: ['bar-slot', mine && isSource && 'is-source', mine && selected === 'bar' && 'is-selected'],
         role: mine ? 'button' : null, tabindex: mine ? '-1' : null, dataset: mine ? { key: 'bar', bar: String(p) } : { bar: String(p) },
-        'aria-label': mine ? `Bar: ${count} daşın vurulub${selected === 'bar' ? ', seçilib' : ''}` : null,
+        'aria-label': mine ? `Bar: ${count} daşınız vurulub${selected === 'bar' ? ', seçilib' : ''}` : null,
       }, s('rect', { class: 'pt-hit', x: BAR_X, y: low ? MID : TOP, width: BAR_W, height: MID - TOP }));
       for (let k = 0; k < count; k++) {
         const cy = low ? MID + 30 + k * 34 : MID - 30 - k * 34;
@@ -831,12 +831,12 @@ export function createNardBoard({ onMove }) {
     if (over || toRoll || !current.rolled.length) dice.textContent = '';
     else {
       const [a, b] = current.rolled;
-      const who = names ? `Zər (${names[current.turn]})` : current.turn === you ? 'Sənin zərin' : 'Rəqibin zəri';
+      const who = names ? `Zər (${names[current.turn]})` : current.turn === you ? 'Sizin zəriniz' : 'Rəqibin zəri';
       dice.textContent = `${who}: ${a} və ${b}${a === b ? ' (cüt: dörd gediş)' : ''}.`;
     }
     // How far each side still has to go: yours first, or both by name in their own order.
     pips.replaceChildren(...(names ? [0, 1] : [you, 1 - you]).map((p) => h('div', null,
-      h('dt', null, names ? names[p] : p === you ? 'Sənin yolun' : 'Rəqibin yolu'),
+      h('dt', null, names ? names[p] : p === you ? 'Sizin yolunuz' : 'Rəqibin yolu'),
       h('dd', null, `${nard.pipCount(current, p)} xal, çıxarılıb ${current.off[p]}/15`))));
     // Newest first: the opening throw, each side's roll and hits, passed turns.
     const lines = (view.log || []).slice(-4).reverse().map((x) => historyLine(x, you, names)).filter(Boolean);
@@ -850,13 +850,13 @@ export function createNardBoard({ onMove }) {
       : moving ? (movingWho === you ? '' : 'Rəqib daşlarını oynayır...')
         : submitting ? 'Gediş edildi: növbə rəqibə keçir...'
           : throwNow ? (throwing ? 'Zər qabda qarışır...'
-            : tie ? `Bərabər düşdü (${current.rolled[0]} və ${current.rolled[1]}): zəri yenidən at.`
-              : current.opening ? `Kim başlayır? Qabı basıb saxla, silkələ və burax: ${names ? `birinci zər ${names[0]}, ikinci zər ${names[1]} üçündür.` : 'bir zər sənin, biri rəqibin.'}`
-                : 'Qabı basıb saxla, silkələ və burax: zər masaya atılacaq.')
+            : tie ? `Bərabər düşdü (${current.rolled[0]} və ${current.rolled[1]}): zəri yenidən atın.`
+              : current.opening ? `Kim başlayır? Qabı basıb saxlayın, silkələyin və buraxın: ${names ? `birinci zər ${names[0]}, ikinci zər ${names[1]} üçündür.` : 'bir zər sizin, biri rəqibin.'}`
+                : 'Qabı basıb saxlayın, silkələyin və buraxın: zər masaya atılacaq.')
             : !active ? ''
               : stuck ? 'Bu zərlə heç bir gediş mümkün deyil: növbə özü rəqibə keçir.'
-                : selected !== null ? 'İndi işıqlanan nöqtəni seç.'
-                  : pending.length ? 'Növbəti daşı seç (səhv etsən “Geri al”).' : 'Oynamaq istədiyin daşı seç.';
+                : selected !== null ? 'İndi işıqlanan nöqtəni seçin.'
+                  : pending.length ? 'Növbəti daşı seçin (səhv etsəniz, “Geri al”).' : 'Oynamaq istədiyiniz daşı seçin.';
     rollRow.hidden = over;
     rollBtn.hidden = !throwNow;
     rollBtn.disabled = throwing;
@@ -908,7 +908,7 @@ export function createNardBoard({ onMove }) {
     },
     describeTurn(state) {
       if (!state || state.winner !== null || (state.dice && state.dice.length)) return '';
-      return state.opening ? 'Zəri at: böyük düşən başlayır.' : 'Zəri at.';
+      return state.opening ? 'Zəri atın: böyük düşən başlayır.' : 'Zəri atın.';
     },
     /** True while there is something here that drawing the board again would undo or cut short. */
     busy: () => pending.length > 0 || rolling || moving || throwing || submitting,

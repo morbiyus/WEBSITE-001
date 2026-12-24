@@ -41,7 +41,7 @@ export function mountClicker(root) {
   function showIntro(text) {
     overlay.replaceChildren(
       h('p', { class: 'game-overlay-title' }, text || '30 saniyə'),
-      h('p', null, 'Hədəfi vur: hər dəqiq zərbə +1 xal, boş yerə klik -1. Xal artdıqca hədəf kiçilir.'),
+      h('p', null, 'Hədəfi vurun: hər dəqiq zərbə +1 xal, boş yerə klik -1. Xal artdıqca hədəf kiçilir.'),
       h('button', { type: 'button', class: 'btn btn-primary', onClick: () => start() }, 'Başla'));
     overlay.hidden = false;
   }
@@ -131,7 +131,7 @@ export function mountClicker(root) {
     }
     overlay.replaceChildren(
       h('p', { class: 'game-overlay-title' }, `${score} xal`),
-      h('p', null, record ? 'Yeni rekord!' : `Rekordun: ${best}`),
+      h('p', null, record ? 'Yeni rekord!' : `Rekordunuz: ${best}`),
       h('button', { type: 'button', class: 'btn btn-primary', onClick: () => start() }, 'Yenidən oyna'));
     overlay.hidden = false;
     overlay.querySelector('button').focus();

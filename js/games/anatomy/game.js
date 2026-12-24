@@ -12,25 +12,25 @@ import { createCamera, toWorld } from './camera.js';
 import { focusKeepsKey } from './keys.js';
 
 const TOOLS = [
-  { id: 'grab', key: '1', name: 'Tut', hint: 'Bədəni və ya əşyanı tutub sürüklə. Sürətlə buraxsan, uçub gedəcək.',
+  { id: 'grab', key: '1', name: 'Tut', hint: 'Bədəni və ya əşyanı tutub sürükləyin. Sürətlə buraxsanız, uçub gedəcək.',
     icon: 'M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5' },
-  { id: 'strike', key: '2', name: 'Zərbə', hint: 'Bədən hissəsinə bas və zərbənin istiqamətində sürüşdür: nə qədər uzun, o qədər güclü. Toxunuş adi zərbədir.',
+  { id: 'strike', key: '2', name: 'Zərbə', hint: 'Bədən hissəsinə basın və zərbənin istiqamətində sürüşdürün: nə qədər uzun, o qədər güclü. Toxunuş adi zərbədir.',
     icon: 'M12 2.5l1.9 5.2 5.4-1.6-3 4.8 4.9 2.6-5.5.9.5 5.6-4.2-3.7-4.2 3.7.5-5.6-5.5-.9 4.9-2.6-3-4.8 5.4 1.6z' },
-  { id: 'pistol', key: '3', name: 'Tapança', hint: 'Silahın yerinə bas, nişan almaq üçün sürüşdür, buraxanda atəş açılır. Fiqura toxunsan, öndən həmin nöqtəyə atılır.',
+  { id: 'pistol', key: '3', name: 'Tapança', hint: 'Silahın yerinə basın, nişan almaq üçün sürüşdürün, buraxanda atəş açılır. Fiqura toxunsanız, öndən həmin nöqtəyə atılır.',
     icon: 'M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 2v5M12 17v5M2 12h5M17 12h5M12 11.4v1.2' },
-  { id: 'blast', key: '4', name: 'Partlayış', hint: 'Partlayışın olacağı yerə toxun. Dalğa yaxındakı hər şeyi itələyir.',
+  { id: 'blast', key: '4', name: 'Partlayış', hint: 'Partlayışın olacağı yerə toxunun. Dalğa yaxındakı hər şeyi itələyir.',
     icon: 'M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1' },
-  { id: 'top', key: '5', name: 'Top', hint: 'Yüngül top, 0,45 kq. Toxun: qoy. Sürüşdür: at.',
+  { id: 'top', key: '5', name: 'Top', hint: 'Yüngül top, 0,45 kq. Toxunun: qoyulur. Sürüşdürün: atılır.',
     icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M4.6 9c4.6 2 10.2 2 14.8 0M4.6 15c4.6-2 10.2-2 14.8 0' },
-  { id: 'kure', key: '6', name: 'Kürə', hint: 'Ağır metal kürə, 8 kq. Toxun: qoy. Sürüşdür: at.',
+  { id: 'kure', key: '6', name: 'Kürə', hint: 'Ağır metal kürə, 8 kq. Toxunun: qoyulur. Sürüşdürün: atılır.',
     icon: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', fill: true },
-  { id: 'qutu', key: '7', name: 'Qutu', hint: 'Qutu, 12 kq. Toxun: qoy. Sürüşdür: at.',
+  { id: 'qutu', key: '7', name: 'Qutu', hint: 'Qutu, 12 kq. Toxunun: qoyulur. Sürüşdürün: atılır.',
     icon: 'M4 4h16v16H4zM4 4l16 16M20 4L4 20' },
-  { id: 'platform', key: '8', name: 'Platforma', hint: 'Platformanın ölçüsünü sürüşdürərək çək. Toxunuş standart platforma qoyur.',
+  { id: 'platform', key: '8', name: 'Platforma', hint: 'Platformanın ölçüsünü sürüşdürərək çəkin. Toxunuş standart platforma qoyur.',
     icon: 'M2 9h20v4H2zM6 13v7M18 13v7' },
-  { id: 'erase', key: '9', name: 'Sil', hint: 'Silmək istədiyin əşyaya və ya öz qurduğun platformaya toxun.',
+  { id: 'erase', key: '9', name: 'Sil', hint: 'Silmək istədiyiniz əşyaya və ya öz qurduğunuz platformaya toxunun.',
     icon: 'M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5' },
-  { id: 'heal', key: '0', name: 'Müalicə', hint: 'Sağaltmaq istədiyin bədən hissəsinə toxun.',
+  { id: 'heal', key: '0', name: 'Müalicə', hint: 'Sağaltmaq istədiyiniz bədən hissəsinə toxunun.',
     icon: 'M9.5 3.5h5v6h6v5h-6v6h-5v-6h-6v-5h6z' },
 ];
 
@@ -575,7 +575,7 @@ export function mountAnatomy(root) {
     setText(statusBadge, v.status.text);
     statusBadge.dataset.level = String(v.status.level);
     const warn = v.dead
-      ? 'Həyat əlamətləri yoxdur. “Hamısını müalicə et” ilə reanimasiya et.'
+      ? 'Həyat əlamətləri yoxdur. “Hamısını müalicə et” ilə reanimasiya edin.'
       : v.status.level >= 3 ? 'Vəziyyət kritikdir: təcili müalicə lazımdır.' : '';
     setText(alert, warn);
     alert.hidden = !warn;

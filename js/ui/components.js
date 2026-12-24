@@ -39,15 +39,12 @@ export function statusBadge(status) {
   return h('span', { class: ['status', `status-${status}`] }, (ORDER_STATUS[status] || {}).label || status);
 }
 
-/** Catalog card: cover, title, platform + region, price, availability, action. */
+/** Card of a digital product: cover, title, platform + region, price, availability, action. Free games: js/ui/games.js. */
 export function productCard(p) {
   const href = `#/mehsul/${p.slug}`;
-  const isGame = p.kind === 'browser';
-  const action = isGame
-    ? h('a', { class: 'btn btn-primary btn-small', href: `#/oyna/${p.slug}` }, 'Oyna')
-    : p.availability === 'out_of_stock'
-      ? h('span', { class: 'btn btn-disabled btn-small', 'aria-disabled': 'true' }, 'Stokda yoxdur')
-      : h('a', { class: 'btn btn-primary btn-small', href }, p.availability === 'preorder' ? 'Ön sifariş et' : 'Sifariş et');
+  const action = p.availability === 'out_of_stock'
+    ? h('span', { class: 'btn btn-disabled btn-small', 'aria-disabled': 'true' }, 'Stokda yoxdur')
+    : h('a', { class: 'btn btn-primary btn-small', href }, p.availability === 'preorder' ? 'Ön sifariş et' : 'Sifariş et');
 
   return h('article', { class: 'product-card' },
     h('a', { class: 'product-card-media', href, tabindex: '-1', 'aria-hidden': 'true' }, cover(p.coverUrl, '')),
@@ -57,7 +54,7 @@ export function productCard(p) {
       h('div', { class: 'product-card-foot' },
         h('div', { class: 'product-card-price' },
           h('span', { class: 'price' }, formatPrice(p.price)),
-          availability(isGame ? 'available' : p.availability)),
+          availability(p.availability)),
         action)));
 }
 

@@ -74,7 +74,7 @@ export async function loginView({ query }) {
       try {
         const data = await post('/api/auth/login', { email: email.input.value.trim(), password: password.input.value });
         setUser(data.user);
-        toast('Xoş gəldin!', { tone: 'success' });
+        toast('Xoş gəldiniz!', { tone: 'success' });
         navigate(target);
       } catch (err) {
         formError.textContent = err.message;
@@ -87,8 +87,8 @@ export async function loginView({ query }) {
 
   return {
     title: 'Daxil ol',
-    node: authShell('Daxil ol', 'Sifarişlərini izləmək və yeni sifariş vermək üçün hesabına daxil ol.', form,
-      ['Hesabın yoxdur? ', h('a', { href: `#/qeydiyyat${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Qeydiyyatdan keç')]),
+    node: authShell('Daxil ol', 'Sifarişlərinizi izləmək və yeni sifariş vermək üçün hesabınıza daxil olun.', form,
+      ['Hesabınız yoxdur? ', h('a', { href: `#/qeydiyyat${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Qeydiyyatdan keçin')]),
   };
 }
 
@@ -101,7 +101,7 @@ export async function registerView({ query }) {
   const username = field({ id: 'reg-username', label: 'İstifadəçi adı', autocomplete: 'username', hint: '3-30 simvol: hərf, rəqəm və alt xətt (_).', attrs: { maxlength: '30', spellcheck: 'false' } });
   const email = field({ id: 'reg-email', label: 'E-poçt', type: 'email', autocomplete: 'email', hint: 'Sifariş məlumatları bu ünvana göndərilir.', attrs: { inputmode: 'email' } });
   const password = field({ id: 'reg-password', label: 'Şifrə', type: 'password', autocomplete: 'new-password', hint: 'Ən azı 6 simvol.' });
-  const confirm = field({ id: 'reg-confirm', label: 'Şifrəni təkrarla', type: 'password', autocomplete: 'new-password' });
+  const confirm = field({ id: 'reg-confirm', label: 'Şifrəni təkrarlayın', type: 'password', autocomplete: 'new-password' });
   const submit = h('button', { type: 'submit', class: 'btn btn-primary btn-large btn-block' }, 'Hesab yarat');
   const formError = h('p', { class: 'form-error', role: 'alert' });
 
@@ -128,7 +128,7 @@ export async function registerView({ query }) {
         const data = await post('/api/auth/register', values);
         if (data.authenticated && data.user) {
           setUser(data.user);
-          toast('Hesab yaradıldı. Xoş gəldin!', { tone: 'success' });
+          toast('Hesab yaradıldı. Xoş gəldiniz!', { tone: 'success' });
           navigate(target);
         } else {
           toast(data.message || 'Hesab yaradıldı. Daxil olmaq üçün e-poçtunuzu təsdiqləyin.');
@@ -148,7 +148,7 @@ export async function registerView({ query }) {
 
   return {
     title: 'Qeydiyyat',
-    node: authShell('Hesab yarat', 'Sifariş vermək və sifarişlərini izləmək üçün pulsuz hesab.', form,
-      ['Artıq hesabın var? ', h('a', { href: `#/giris${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Daxil ol')]),
+    node: authShell('Hesab yarat', 'Sifariş vermək və sifarişlərinizi izləmək üçün pulsuz hesab.', form,
+      ['Artıq hesabınız var? ', h('a', { href: `#/giris${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Daxil olun')]),
   };
 }

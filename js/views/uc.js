@@ -172,14 +172,15 @@ function packCard(g, p) {
   const action = qty
     ? stepper(g, p.uc, qty, 'pack')
     : h('button', {
-      type: 'button', class: 'btn btn-primary btn-small btn-block', dataset: { fk: `add-${p.uc}` },
-      'aria-label': `${packName(g, p.uc)}, ${formatPrice(p.price)}: səbətə əlavə et`,
+      type: 'button', class: 'btn btn-ghost btn-small uc-add', dataset: { fk: `add-${p.uc}` },
+      'aria-label': `${packName(g, p.uc)}, ${formatPrice(p.price)}: səbətə at`,
       onClick: () => g.store.addOne(p.uc),
-    }, 'Səbətə əlavə et');
+    }, 'Səbətə at');
   return h('li', { class: ['uc-pack', qty ? 'is-in-cart' : null] },
     g.packArt(),
-    h('h3', { class: ['uc-pack-amount', g.unit.includes(' ') ? 'is-long' : null] }, h('span', { class: 'uc-pack-num' }, digits(p.uc)), h('span', { class: 'uc-pack-unit' }, g.unit)),
-    h('p', { class: 'uc-pack-price' }, formatPrice(p.price)),
+    h('div', { class: 'uc-pack-info' },
+      h('h3', { class: ['uc-pack-amount', g.unit.includes(' ') ? 'is-long' : null] }, h('span', { class: 'uc-pack-num' }, digits(p.uc)), h('span', { class: 'uc-pack-unit' }, g.unit)),
+      h('p', { class: 'uc-pack-price' }, formatPrice(p.price))),
     action);
 }
 
@@ -196,7 +197,11 @@ function cartPanel(g, packages, onCheckout) {
   const head = h('div', { class: 'uc-cart-head' }, title, count ? h('span', { class: 'uc-cart-count' }, `${count} paket`) : null);
   if (!lines.length) {
     return h('section', { class: 'uc-cart', 'aria-labelledby': 'uc-cart-title' }, head,
-      h('p', { class: 'uc-cart-empty' }, 'Səbət boşdur. Paket seçin, cəmi qiyməti burada görəcəksiniz.'));
+      h('p', { class: 'uc-cart-empty' }, 'Səbət boşdur. Sifariş üç addımdır:'),
+      h('ol', { class: 'uc-how' },
+        h('li', null, 'Paketi seçib səbətə atın.'),
+        h('li', null, 'Oyun ID-nizi, e-poçt və mobil nömrənizi yazıb təsdiqləyin.'),
+        h('li', null, `Satıcı sizinlə əlaqə saxlayıb ${g.productAcc} hesabınıza yükləyəcək.`)));
   }
   return h('section', { class: 'uc-cart', 'aria-labelledby': 'uc-cart-title' },
     head,
@@ -431,7 +436,7 @@ export function topupShelf(g) {
     bar.replaceChildren(count
       ? h('div', { class: 'uc-shelf-bar' },
         h('span', null, `Səbətdə ${count} paket: `, h('strong', { class: 'price' }, formatPrice(total))),
-        h('a', { class: 'btn btn-primary btn-small', href: g.href }, 'Səbətə keç'))
+        h('a', { class: 'btn btn-primary btn-small', href: `${g.href}?sebet=1` }, 'Səbətə keç'))
       : '');
   };
 
@@ -458,7 +463,7 @@ export function topupShelf(g) {
 
 // ---------- the page ----------
 
-async function topupView(g) {
+async function topupView(g, { query } = {}) {
   const cleanups = [];
   const notices = new Map();
   let packages = [];
@@ -466,6 +471,7 @@ async function topupView(g) {
   let disposed = false;
   let ticker = 0;
   let cache = [];
+  let toCart = query?.get('sebet') === '1'; // the visitor came from the cart bar of the catalog
 
   const packsBox = h('div', { class: 'uc-packs-box' });
   const barBox = h('div', { class: 'uc-bar-box' });
@@ -488,6 +494,18 @@ async function topupView(g) {
       : emptyState(`${g.product} paketləri tezliklə burada olacaq`, 'Satıcı qiymətləri yeniləyir. Bir az sonra yenidən baxın.')));
     rerender(cartBox, () => cartPanel(g, packages, openCheckout));
     rerender(barBox, () => cartBar(g, packages, cartBox));
+  };
+
+  /** Brings the cart into view, once the page change is over. */
+  const showCart = () => {
+    if (disposed) return;
+    if (!node.isConnected || node.closest('.is-swapping')) {
+      setTimeout(showCart, 60);
+      return;
+    }
+    // On wide screens it stands beside the packages already.
+    if (cartBox.getBoundingClientRect().top > window.innerHeight / 2) cartBox.scrollIntoView({ block: 'start' });
+    cartBox.querySelector('h2')?.focus({ preventScroll: true });
   };
 
   const withdraw = async (id, btn) => {
@@ -565,6 +583,8 @@ async function topupView(g) {
       gone.forEach((l) => g.store.removeLine(l.uc));
       if (gone.length) toast('Səbətdəki bəzi paketlər artıq satışda deyil, onları səbətdən çıxardıq.');
       renderShop();
+      if (toCart) showCart();
+      toCart = false;
     } catch (err) {
       if (disposed) return;
       packsBox.replaceChildren(errorState(err, load));
@@ -596,8 +616,7 @@ async function topupView(g) {
     h('section', { class: 'uc-hero container', 'aria-labelledby': 'uc-title' },
       g.stage(
         h('h1', { id: 'uc-title' }, g.title),
-        h('p', { class: 'lead' }, TOPUP_DESCRIPTION),
-        h('p', { class: 'uc-hero-how' }, `Paketi seçin, oyun ID-nizi yazın və sifarişi təsdiqləyin. Satıcı sizinlə əlaqə saxlayıb ${g.productAcc} hesabınıza yükləyəcək.`))),
+        h('p', { class: 'lead' }, TOPUP_DESCRIPTION))),
     h('div', { class: 'uc-shop container' },
       h('section', { class: 'uc-packs', 'aria-labelledby': 'uc-packs-title' },
         h('h2', { id: 'uc-packs-title', class: 'uc-side-title' }, `${g.product} paketləri`),
@@ -623,5 +642,5 @@ async function topupView(g) {
   };
 }
 
-export const ucView = () => topupView(GAMES.uc);
-export const deltaView = () => topupView(GAMES.delta);
+export const ucView = (ctx) => topupView(GAMES.uc, ctx);
+export const deltaView = (ctx) => topupView(GAMES.delta, ctx);

@@ -125,7 +125,7 @@ export function mountMemory(root) {
     }
     overlay.replaceChildren(
       h('p', { class: 'game-overlay-title' }, 'Bütün cütlər tapıldı'),
-      h('p', null, `${moves} gediş, ${fmt(seconds)}. ${record ? 'Yeni rekord!' : `Rekordun: ${best} gediş.`}`),
+      h('p', null, `${moves} gediş, ${fmt(seconds)}. ${record ? 'Yeni rekord!' : `Rekordunuz: ${best} gediş.`}`),
       h('button', { type: 'button', class: 'btn btn-primary', onClick: () => deal() }, 'Yenidən oyna'));
     overlay.hidden = false;
     overlay.querySelector('button').focus();
