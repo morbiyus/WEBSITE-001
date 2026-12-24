@@ -149,6 +149,6 @@ export async function registerView({ query }) {
   return {
     title: 'Qeydiyyat',
     node: authShell('Hesab yarat', 'Sifariş vermək və sifarişlərinizi izləmək üçün pulsuz hesab.', form,
-      ['Artıq hesabınız var? ', h('a', { href: `#/giris${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Daxil ol')]),
+      ['Artıq hesabınız var? ', h('a', { href: `#/giris${query.get('geri') ? `?geri=${encodeURIComponent(target)}` : ''}` }, 'Daxil olun')]),
   };
 }

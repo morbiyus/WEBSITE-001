@@ -93,7 +93,7 @@ function stepsSection() {
   const steps = [
     ['Seçin', 'Kataloqda platformanı, regionu və qiyməti müqayisə edin.'],
     ['Sifariş verin', 'Hesabınıza daxil olun və sifarişi təsdiqləyin. Kart məlumatı tələb olunmur.'],
-    ['Al', 'Satıcı sifarişi təsdiqləyir, ödəniş və çatdırılma e-poçtla razılaşdırılır. Statusu profilinizdə izləyin.'],
+    ['Alın', 'Satıcı sifarişi təsdiqləyir, ödəniş və çatdırılma e-poçtla razılaşdırılır. Statusu profilinizdə izləyin.'],
   ];
   return h('section', { class: 'section container', 'aria-labelledby': 'steps-title' },
     sectionHead('Sifariş necə işləyir', { id: 'steps-title', href: '#/nece-isleyir', linkText: 'Ətraflı' }),
