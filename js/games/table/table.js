@@ -24,6 +24,8 @@ const CLAIM_AFTER_MS = 3 * 60 * 1000 + 5000;
 const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
 const NAMES_KEY = 'vg_table_names';
 const TURNING_KEY = 'vg_table_turning';
+const MODE_KEY = 'vg_table_mode';
+const MODES = [['ai', 'Kompüter'], ['duo', 'İki nəfər'], ['online', 'Onlayn']];
 const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const motionOK = () => typeof Element.prototype.animate === 'function'
   && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -222,14 +224,24 @@ export function mountTable(root, { gameId, makeBoard, query, variants = null, ru
         h('details', { class: 'rules' }, h('summary', null, `${game.title}: oyunun qaydaları`), rules()));
     }
 
-    stage.replaceChildren(h('div', { class: 'mode-grid' },
+    // Wide screens show the three modes side by side. On a phone they are tabs
+    // (css: .mode-grid[data-mode]); an invitation opens on its own tab.
+    const lastMode = MODES.some(([id]) => id === readJson(MODE_KEY)) ? readJson(MODE_KEY) : 'ai';
+    const modeTabs = h('div', { class: 'mode-tabs' }, segmented('mode', 'Kiminlə oynayırsan?', MODES, code ? 'online' : lastMode));
+    modeTabs.addEventListener('change', () => {
+      grid.dataset.mode = picked(modeTabs, 'mode');
+      writeJson(MODE_KEY, grid.dataset.mode);
+    });
+    const grid = h('div', { class: 'mode-grid', dataset: { mode: code ? 'online' : lastMode } },
       notice ? h('p', { class: 'notice mode-notice', role: 'alert' }, notice) : null,
       variantPick,
+      modeTabs,
       card('Kompüterə qarşı', 'Dərhal başla, hesab tələb olunmur. Oyun bu brauzerdə yadda qalır.', vsForm, 'mode-card-ai'),
       card('Bir cihazda iki nəfər', game.hidden
         ? 'Telefonu, tableti və ya kompüteri növbə ilə bir-birinizə verin: aradakı pərdə rəqibin tərəfini gizlədir. Hesab tələb olunmur.'
         : 'Bir telefonda, planşetdə və ya kompüterdə növbə ilə oynayın. Hesab tələb olunmur.', duoForm, 'mode-card-duo'),
-      card('Dostunla onlayn', 'Otaq yarat və dəvət linkini göndər, ya da dostunun kodunu daxil et. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online')));
+      card('Dostunla onlayn', 'Otaq yarat və dəvət linkini göndər, ya da dostunun kodunu daxil et. Gedişləri server yoxlayır.', onlineBody, 'mode-card-online'));
+    stage.replaceChildren(grid);
 
     whenSessionKnown().then((session) => {
       if (disposed || mode !== 'menu') return;

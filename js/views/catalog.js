@@ -1,12 +1,14 @@
 // VAZEDGAME — the catalog. #/katalog shows the platforms (PUBG Mobile first)
 // and the products of the one chosen: ?platforma=<slug> keeps the choice in
 // the address. The old ?nov=reqemsal and ?nov=pulsuz links still land in the
-// right place. #/oyunlar lists the free browser games.
+// right place. The platforms on sale stand first as large tiles; those still to
+// come wait in one quiet row. #/oyunlar lists the free browser games.
 
 import { h, s } from '../lib/dom.js';
 import { loadProducts } from '../lib/catalog.js';
 import { tilt } from '../ui/tilt.js';
 import { productCard, emptyState, errorState, loading, pageHead } from '../ui/components.js';
+import { gameGrid, isTableGame, TABLE_LEAD } from '../ui/games.js';
 import { PLATFORMS, DEFAULT_PLATFORM, platformBySlug } from '../lib/platforms.js';
 import { GAMES, topupShelf, TOPUP_DESCRIPTION } from './uc.js';
 
@@ -74,21 +76,31 @@ function listing(list, { id, placeholder }) {
     count, grid);
 }
 
+/** The free games in two groups; a card opens its game at once. */
 function freeGamesView() {
-  const results = h('div', null, loading());
-  const node = h('div', { class: 'page-catalog' },
-    pageHead('Pulsuz oyunlar', 'Brauzerdə dərhal oynanan oyunlar. Qeydiyyat tələb olunmur.'),
-    h('div', { class: 'container' }, results));
+  const cleanups = [];
+  const results = h('div', { class: 'container games-groups' }, loading());
+  const node = h('div', { class: 'page-catalog page-games' },
+    pageHead('Pulsuz oyunlar', 'Oyunu seç və dərhal oyna. Yükləmə və qeydiyyat tələb olunmur.'),
+    results);
+  const group = (id, title, lead, games) => (games.length
+    ? h('section', { class: 'games-group', 'aria-labelledby': id },
+      h('div', { class: 'section-head' }, h('div', null, h('h2', { id }, title), h('p', { class: 'section-lead' }, lead))),
+      gameGrid(games, cleanups))
+    : null);
   const fill = async () => {
     try {
       const games = (await loadProducts()).filter((p) => p.kind === 'browser');
-      results.replaceChildren(listing(games, { id: 'games-search', placeholder: 'Oyunun adı' }));
+      results.replaceChildren(...[
+        group('table-title', 'Masa oyunları', TABLE_LEAD, games.filter(isTableGame)),
+        group('games-title', 'Sürətli oyunlar', 'Tək oyna, rekordunu yenilə.', games.filter((p) => !isTableGame(p))),
+      ].filter(Boolean));
     } catch (err) {
       results.replaceChildren(errorState(err, fill));
     }
   };
   fill();
-  return { node, title: 'Pulsuz oyunlar' };
+  return { node, title: 'Pulsuz oyunlar', cleanup: () => cleanups.forEach((fn) => fn()) };
 }
 
 // ---------- the platform catalog ----------
@@ -151,8 +163,7 @@ export async function catalogView({ query, path }) {
       panel.replaceChildren(
         topup.stage(
           h('h2', { id: 'platform-title', tabindex: '-1' }, topup.title),
-          h('p', { class: 'lead' }, TOPUP_DESCRIPTION),
-          h('a', { class: 'section-link', href: topup.href }, `${topup.product} səhifəsi`)),
+          h('p', { class: 'lead' }, TOPUP_DESCRIPTION)),
         shelf.node);
     } else if (p.slug === 'reqemsal') {
       panel.replaceChildren(panelHead(p, p.blurb), digitalBody());
@@ -174,7 +185,10 @@ export async function catalogView({ query, path }) {
     for (const [slug, btn] of buttons) btn.setAttribute('aria-pressed', String(slug === p.slug));
     history.replaceState(null, '', `#/katalog?platforma=${p.slug}`);
     if (changed) renderPanel();
-    if (focus) panel.querySelector('#platform-title')?.focus();
+    if (focus) {
+      panel.querySelector('#platform-title')?.focus({ preventScroll: true });
+      if (panel.getBoundingClientRect().top < 0) panel.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    }
   }
 
   const digitalLive = () => Boolean(products && products.some((p) => p.kind === 'digital'));
@@ -190,17 +204,19 @@ export async function catalogView({ query, path }) {
       type: 'button',
       class: ['platform-tile', p.status === 'soon' ? 'is-soon' : null],
       'aria-pressed': String(p === current),
-      onClick: () => select(p),
+      onClick: () => select(p, { focus: p.status === 'soon' }), // their row is under the panel
     },
     h('span', { class: 'platform-icon' }, glyph(p)),
-    h('span', { class: 'platform-name' }, p.name),
-    h('span', { class: 'platform-product' }, p.product),
-    badge);
+    h('span', { class: 'platform-copy' },
+      h('span', { class: 'platform-name' }, p.name),
+      h('span', { class: 'platform-product' }, p.product)),
+    p.status === 'soon' ? null : badge);
     buttons.set(p.slug, btn);
     badges.set(p.slug, badge);
-    cleanups.push(tilt(btn, btn, { max: 12 }));
+    if (p.status !== 'soon') cleanups.push(tilt(btn, btn, { max: 8 }));
     return h('li', null, btn);
   });
+  const rail = (status) => tiles.filter((_, i) => (PLATFORMS[i].status === 'soon') === (status === 'soon'));
 
   async function fillProducts() {
     productsError = null;
@@ -216,10 +232,13 @@ export async function catalogView({ query, path }) {
   }
 
   const node = h('div', { class: 'page-catalog page-platforms' },
-    pageHead('Kataloq', 'Platformanı seç, məhsulu səbətə at. Yeni platformalar tezliklə əlavə olunacaq.'),
+    pageHead('Kataloq', 'Platformanı seç, məhsulu səbətə at.'),
     h('div', { class: 'container' },
-      h('ul', { class: 'platform-rail', 'aria-label': 'Platformalar' }, tiles),
-      panel));
+      h('ul', { class: 'platform-rail', 'aria-label': 'Platformalar' }, rail('live')),
+      panel,
+      h('section', { class: 'platform-coming', 'aria-labelledby': 'coming-title' },
+        h('h2', { id: 'coming-title' }, 'Tezliklə satışda'),
+        h('ul', { class: 'platform-rail-soon' }, rail('soon')))));
 
   renderPanel({ animate: false });
   fillProducts();

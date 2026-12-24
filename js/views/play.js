@@ -52,6 +52,19 @@ const GAMES = {
   },
 };
 
+/** Title and, one tap away, how to play: the game itself starts higher on the screen. */
+function playHead(game) {
+  const help = h('p', { class: 'play-help', id: 'play-help', hidden: true }, game.help);
+  const toggle = h('button', {
+    type: 'button', class: 'btn btn-ghost btn-small', 'aria-expanded': 'false', 'aria-controls': 'play-help',
+    onClick: () => {
+      help.hidden = !help.hidden;
+      toggle.setAttribute('aria-expanded', String(!help.hidden));
+    },
+  }, 'Necə oynanır');
+  return h('header', { class: 'play-head' }, h('h1', null, game.title), toggle, help);
+}
+
 export async function playView({ params, query }) {
   const game = GAMES[params[0]];
   if (!game) return notFoundView({ message: 'Belə oyun yoxdur.' });
@@ -59,7 +72,7 @@ export async function playView({ params, query }) {
   const node = h('div', { class: ['page-play container', game.board && 'page-table'] },
     h('nav', { class: 'breadcrumbs', 'aria-label': 'Yol' },
       h('a', { href: '#/oyunlar' }, 'Pulsuz oyunlar'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, game.title)),
-    h('header', { class: 'play-head' }, h('h1', null, game.title), h('p', { class: 'lead' }, game.help)),
+    playHead(game),
     stage);
   let cleanup;
   try {

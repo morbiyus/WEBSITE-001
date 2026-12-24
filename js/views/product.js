@@ -79,7 +79,8 @@ export async function productView({ params }) {
     off = unsubscribe;
     holder.replaceChildren(
       h('nav', { class: 'breadcrumbs', 'aria-label': 'Yol' },
-        h('a', { href: '#/katalog' }, 'Kataloq'), h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, p.title)),
+        p.kind === 'browser' ? h('a', { href: '#/oyunlar' }, 'Pulsuz oyunlar') : h('a', { href: '#/katalog' }, 'Kataloq'),
+        h('span', { 'aria-hidden': 'true' }, '/'), h('span', { 'aria-current': 'page' }, p.title)),
       h('div', { class: 'product-layout' },
         h('div', { class: 'product-media' }, cover(p.coverUrl, `${p.title} üz qabığı`, { class: 'cover-large' })),
         h('div', { class: 'product-info' },

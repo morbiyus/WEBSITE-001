@@ -1,18 +1,19 @@
 import { h, eagle } from '../lib/dom.js';
 import { tilt } from '../ui/tilt.js';
 import { loadProducts } from '../lib/catalog.js';
-import { productCard, cover, emptyState, errorState, loading } from '../ui/components.js';
-import { GAMES, TOPUP_DESCRIPTION } from './uc.js';
+import { productCard, errorState, loading } from '../ui/components.js';
+import { gameGrid, isTableGame, TABLE_GAMES, TABLE_LEAD } from '../ui/games.js';
+import { GAMES } from './uc.js';
 
-/** Top-ups: one wide band for each game, leading to its page. */
+/** Top-ups: one band for each game, right under the hero, leading to its packages. */
 function topupSection() {
-  return h('section', { class: 'section container topup-promos', 'aria-label': 'Oyun ID-si ilə yükləmə' },
+  return h('section', { class: 'container topup-promos', 'aria-label': 'Oyun ID-si ilə yükləmə' },
     Object.values(GAMES).map((g) => h('a', { class: 'uc-promo', href: g.href },
       h('span', { class: 'uc-promo-coins', 'aria-hidden': 'true' }, g.icon()),
       h('span', { class: 'uc-promo-copy' },
         h('h2', null, g.title),
-        h('span', { class: 'uc-promo-text' }, TOPUP_DESCRIPTION)),
-      h('span', { class: 'btn btn-primary uc-promo-cta' }, `${g.product} paketlərinə bax`))));
+        h('span', { class: 'uc-promo-text' }, 'Oyun ID-niz kifayətdir, şifrə istəmirik.')),
+      h('span', { class: 'btn btn-ghost btn-small uc-promo-cta' }, 'Paketlərə bax'))));
 }
 
 /** The eagle in 3D: stacked layers give it depth, the pointer turns it. */
@@ -59,61 +60,33 @@ function ronaldoSection() {
       h('p', { class: 'idol-note' }, 'Azarkeş hörmətidir, rəsmi əməkdaşlıq və ya reklam deyil.')));
 }
 
-const TABLE_GAMES = [
-  ['sahmat', 'Şahmat', 'Klassik qaydalar, üç çətinlik səviyyəsi.'],
-  ['nerd', 'Nərd', 'Uzun və qısa nərd: zəri qabla at, daşları evə gətir.'],
-  ['domino', 'Domino', 'Altılıq domino, 101 xala qədər.'],
-  ['deniz-doyusu', 'Dəniz döyüşü', 'Gəmilərini gizlət, rəqibin gəmilərini vuraraq tap.'],
-];
+function sectionHead(title, { id, lead, href, linkText } = {}) {
+  return h('div', { class: 'section-head' },
+    h('div', null, h('h2', { id }, title), lead ? h('p', { class: 'section-lead' }, lead) : null),
+    href ? h('a', { class: 'section-link', href }, linkText) : null);
+}
 
 function tableGamesSection(cleanups) {
-  const cards = TABLE_GAMES.map(([slug, title, text]) => {
-    const card = h('a', { class: 'tg-card', href: `#/oyna/${slug}` },
-      cover(`/img/covers/${slug}.jpg`, ''),
-      h('div', { class: 'tg-body' },
-        h('h3', { class: 'tg-title' }, title),
-        h('p', { class: 'tg-text' }, text),
-        h('p', { class: 'tg-modes' }, 'Kompüterə qarşı, bir cihazda iki nəfər və ya onlayn')));
-    cleanups.push(tilt(card, card, { max: 7 }));
-    return card;
-  });
   return h('section', { class: 'section container', 'aria-labelledby': 'table-title' },
-    h('div', { class: 'section-head' },
-      h('div', { class: 'section-seal' }, eagle(), h('h2', { id: 'table-title' }, 'Masa oyunları'))),
-    h('div', { class: 'table-games' }, cards));
+    sectionHead('Masa oyunları', { id: 'table-title', lead: TABLE_LEAD, href: '#/oyunlar', linkText: 'Bütün oyunlar' }),
+    gameGrid(TABLE_GAMES, cleanups));
 }
 
-function sectionHead(title, linkHref, linkText) {
-  return h('div', { class: 'section-head' },
-    h('h2', null, title),
-    linkHref ? h('a', { class: 'section-link', href: linkHref }, linkText) : null);
-}
-
-function storeSection(products) {
-  const digital = products.filter((p) => p.kind === 'digital').slice(0, 4);
-  return h('section', { class: 'section container', 'aria-labelledby': 'store-title' },
-    h('div', { class: 'section-head' },
-      h('h2', { id: 'store-title' }, 'Mağazada'),
-      digital.length ? h('a', { class: 'section-link', href: '#/katalog?nov=reqemsal' }, 'Bütün məhsullar') : null),
-    digital.length
-      ? h('div', { class: 'product-grid' }, digital.map(productCard))
-      : emptyState('Rəqəmsal oyunlar tezliklə burada olacaq',
-        'Kataloq hazırlanır. Hələlik pulsuz oyunlarımızı oyna, yeni məhsullar əlavə olunanda kataloqda görəcəksən.',
-        h('a', { class: 'btn btn-ghost', href: '#/oyunlar' }, 'Pulsuz oyunlara bax')));
-}
-
-function gamesSection(products) {
-  const tableSlugs = TABLE_GAMES.map(([slug]) => slug);
-  const games = products.filter((p) => p.kind === 'browser' && !tableSlugs.includes(p.slug));
+function gamesSection(products, cleanups) {
+  const games = products.filter((p) => p.kind === 'browser' && !isTableGame(p));
   if (!games.length) return null;
   return h('section', { class: 'section container', 'aria-labelledby': 'games-title' },
-    sectionHead('Sürətli oyunlar', '#/oyunlar', 'Bütün oyunlar'),
-    h('ul', { class: 'game-rows' }, games.map((g) => h('li', { class: 'game-row' },
-      h('a', { class: 'game-row-media', href: `#/oyna/${g.slug}`, tabindex: '-1', 'aria-hidden': 'true' }, cover(g.coverUrl, '')),
-      h('div', { class: 'game-row-body' },
-        h('h3', null, h('a', { href: `#/oyna/${g.slug}` }, g.title)),
-        h('p', null, g.summary)),
-      h('a', { class: 'btn btn-primary', href: `#/oyna/${g.slug}`, 'aria-label': `${g.title} oyna` }, 'Oyna')))));
+    sectionHead('Sürətli oyunlar', { id: 'games-title', lead: 'Tək oyna, rekordunu yenilə. Qeydiyyat lazım deyil.' }),
+    gameGrid(games, cleanups));
+}
+
+/** Digital games for sale. While there are none, the section stays away: the catalog says what is coming. */
+function storeSection(products) {
+  const digital = products.filter((p) => p.kind === 'digital').slice(0, 4);
+  if (!digital.length) return null;
+  return h('section', { class: 'section container', 'aria-labelledby': 'store-title' },
+    sectionHead('Mağazada', { id: 'store-title', href: '#/katalog?platforma=reqemsal', linkText: 'Bütün məhsullar' }),
+    h('div', { class: 'product-grid' }, digital.map(productCard)));
 }
 
 function stepsSection() {
@@ -123,22 +96,23 @@ function stepsSection() {
     ['Al', 'Satıcı sifarişi təsdiqləyir, ödəniş və çatdırılma e-poçtla razılaşdırılır. Statusu profilində izlə.'],
   ];
   return h('section', { class: 'section container', 'aria-labelledby': 'steps-title' },
-    sectionHead('Sifariş necə işləyir', '#/nece-isleyir', 'Ətraflı'),
+    sectionHead('Sifariş necə işləyir', { id: 'steps-title', href: '#/nece-isleyir', linkText: 'Ətraflı' }),
     h('ol', { class: 'steps' }, steps.map(([title, text]) => h('li', { class: 'step' }, h('h3', null, title), h('p', null, text)))));
 }
 
 export async function homeView() {
   const cleanups = [];
-  const steps = stepsSection();
-  const content = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()), steps);
-  const node = h('div', { class: 'page-home' }, hero(cleanups), ronaldoSection(), tableGamesSection(cleanups), topupSection(), content);
+  // The catalog answers a moment later; what does not need it is on the page at once.
+  const fromCatalog = h('div', { class: 'home-sections' }, h('div', { class: 'section container' }, loading()));
+  const node = h('div', { class: 'page-home' },
+    hero(cleanups), topupSection(), tableGamesSection(cleanups), fromCatalog, ronaldoSection(), stepsSection());
 
   const fill = async () => {
     try {
       const list = await loadProducts();
-      content.replaceChildren(storeSection(list), gamesSection(list) || '', steps);
+      fromCatalog.replaceChildren(...[gamesSection(list, cleanups), storeSection(list)].filter(Boolean));
     } catch (err) {
-      content.replaceChildren(h('div', { class: 'section container' }, errorState(err, fill)), steps);
+      fromCatalog.replaceChildren(h('div', { class: 'section container' }, errorState(err, fill)));
     }
   };
   fill();

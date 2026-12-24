@@ -9,8 +9,8 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 
 | Bölmə | Ünvan | Qısaca |
 |---|---|---|
-| Ana səhifə | `#/` | 3D qartal, masa oyunları, mağazadakı yeni məhsullar, sürətli oyunlar, sifariş addımları |
-| Kataloq | `#/katalog` | Növ, platforma və axtarış süzgəcləri; kartlarda üz qabığı, platforma, region, qiymət, mövcudluq |
+| Ana səhifə | `#/` | 3D qartal, UC və Delta Coin, masa oyunları, sürətli oyunlar, mağazadakı yeni məhsullar (satışda olanda), azarkeş bölməsi, sifariş addımları |
+| Kataloq | `#/katalog` | Əvvəl satışda olan platformalar və paketləri, sonda “Tezliklə satışda”; rəqəmsal oyunlarda axtarış, platforma, region, qiymət, mövcudluq. “Səbətə keç” birbaşa səbəti açır (`#/uc?sebet=1`) |
 | Məhsul | `#/mehsul/<slug>` | Təfərrüatlar və sifariş forması |
 | Sifariş | `#/sifaris/<id>` | Status xətti, məbləğ, qeydlər, gözləmədə olan sifarişi ləğv etmək |
 | Profil | `#/profil` | Sifariş tarixçəsi, onlayn oyunlar, hesab məlumatları, istifadəçi adını dəyişmək |
@@ -19,6 +19,8 @@ Qara-qızılı lüks oyun platforması və rəqəmsal oyun mağazası: şahmat, 
 | Human Anatomy AZE | `#/oyna/human-anatomy-aze` | İnsan bədəninin 2D fizika laboratoriyası: 10 alət (tut və at, zərbə, tapança, partlayış, top, kürə, qutu, platforma, sil, müalicə), 3 səhnə, 3 cazibə, yavaş hərəkət. Zədələr orqanlara, sümüklərə və həyati göstəricilərə təsir edir; “Anatomiya” görünüşü skeleti və orqanları göstərir. Qan: güclü zərbədə, güllədə və partlayışda sıçrayır, yara ürək döyündükcə qanayır və qanaxma zamanla zəifləyir, damcılar döşəməyə, pillələrə, masaya və platformalara düşüb iz qoyur; “Qan” düyməsi (Q) onu söndürür, seçim brauzerdə yadda qalır. Qan yalnız görüntüdür, həyati göstəricilərə təsir etmir. Telefonda alətlər fiqurun altındadır |
 | Admin | `#/admin` | Bütün bölmələrin sifarişləri bir siyahıda (məhsul, UC, Delta Coin), hər biri öz bölməsində açılır; sifarişlərin statusu və satıcı qeydi; məhsul əlavə etmək və redaktə |
 | Məlumat | `#/nece-isleyir`, `#/mexfilik` | Sifariş qaydası, məxfilik |
+
+Telefon və planşetdə (900 px-ə qədər) əsas bölmələr ekranın altındakı paneldədir: Ana səhifə, Oyunlar, PUBG UC, Delta Coin, Profil (`mountTabs`, `js/ui/layout.js`). Oyun açılanda panel gizlənir ki, idarə düymələrinə mane olmasın.
 
 ### Sifariş necə işləyir
 

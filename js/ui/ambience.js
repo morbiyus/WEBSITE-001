@@ -13,7 +13,7 @@ function sweep(band) {
     { opacity: 1, offset: 0.15 },
     { opacity: 1, offset: 0.85 },
     { transform: 'translateX(130vw) skewX(-18deg)', opacity: 0 },
-  ], { duration: 950, easing: 'cubic-bezier(0.65, 0, 0.25, 1)' });
+  ], { duration: 560, easing: 'cubic-bezier(0.65, 0, 0.25, 1)' });
 }
 
 /** Distance from the top of the document, ignoring transforms in flight. */
@@ -55,7 +55,10 @@ export function mountAmbience() {
     sweep(band);
   });
   window.addEventListener('vg:route', (e) => {
-    scene?.setCalm(e.detail.path.startsWith('/oyna/'));
+    const { path } = e.detail;
+    scene?.setCalm(path.startsWith('/oyna/'));
+    // The planet's horizon belongs to the home page; elsewhere it would run through the text.
+    document.body.classList.toggle('is-home', path === '/');
   });
   mountReveal();
 }

@@ -1,7 +1,7 @@
 // VAZEDGAME — entry point.
 import { route, start } from './lib/router.js';
 import { restoreSession } from './lib/session.js';
-import { mountHeader, mountFooter } from './ui/layout.js';
+import { mountHeader, mountTabs, mountFooter } from './ui/layout.js';
 import { ensureDefs } from './ui/defs.js';
 import { mountAmbience } from './ui/ambience.js';
 import { playIntro } from './ui/intro.js';
@@ -37,6 +37,7 @@ playIntro();
 ensureDefs();
 mountAmbience();
 mountHeader(document.getElementById('site-header'));
+mountTabs(document.getElementById('site-tabs'));
 mountFooter(document.getElementById('site-footer'));
 restoreSession();
 start();

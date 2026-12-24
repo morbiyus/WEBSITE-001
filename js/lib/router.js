@@ -2,6 +2,7 @@
 // Page changes happen in 3D: going deeper turns the site like a cube, the
 // sign-in pages open like a vault door, and a game is a dive into depth.
 // The old and the new page move together; then the old one is removed.
+// The moves are short: the visitor came for the page, not for the turn.
 
 const routes = [];
 let cleanup = null;
@@ -22,7 +23,7 @@ function depth(path) {
 }
 const isAuth = (path) => path === '/giris' || path === '/qeydiyyat';
 const isPlay = (path) => path.startsWith('/oyna/');
-const ORDER = ['/', '/katalog', '/oyunlar', '/uc', '/delta', '/nece-isleyir', '/mexfilik'];
+const ORDER = ['/', '/oyunlar', '/uc', '/delta', '/katalog', '/nece-isleyir', '/mexfilik'];
 
 /** Which 3D move takes the visitor from one page to the next. */
 export function pickTransition(from, to) {
@@ -43,7 +44,7 @@ const DIVE = 'cubic-bezier(0.55, 0, 0.2, 1)';
 
 /** The pages are two faces of a cube turning about its centre. */
 const cube = (dir) => ({
-  duration: 900, easing: SOFT, origin: 'cube',
+  duration: 520, easing: SOFT, origin: 'cube',
   out: [
     { transform: 'translateZ(0) rotateY(0deg)', opacity: 1 },
     { transform: `translateZ(-240px) rotateY(${-45 * dir}deg)`, opacity: 0.6, offset: 0.5 },
@@ -60,7 +61,7 @@ const cube = (dir) => ({
 // front: which page is drawn on top while they move.
 const TRANSITIONS = {
   arrive: {
-    duration: 1100, easing: 'cubic-bezier(0.2, 0.7, 0.1, 1)', origin: 'center',
+    duration: 640, easing: 'cubic-bezier(0.2, 0.7, 0.1, 1)', origin: 'center',
     in: [
       { transform: 'translateZ(-380px) rotateX(12deg)', opacity: 0 },
       { transform: 'translateZ(0) rotateX(0deg)', opacity: 1 },
@@ -69,7 +70,7 @@ const TRANSITIONS = {
   'cube-fwd': cube(1),
   'cube-back': cube(-1),
   'vault-open': {
-    duration: 1000, easing: DOOR, origin: 'hinge', front: 'old',
+    duration: 600, easing: DOOR, origin: 'hinge', front: 'old',
     out: [
       { transform: 'rotateY(0deg)', opacity: 1 },
       { transform: 'rotateY(-62deg)', opacity: 0.9, offset: 0.55 },
@@ -82,7 +83,7 @@ const TRANSITIONS = {
     ],
   },
   'vault-close': {
-    duration: 1000, easing: DOOR, origin: 'hinge', front: 'new',
+    duration: 600, easing: DOOR, origin: 'hinge', front: 'new',
     out: [
       { transform: 'translateZ(0)', opacity: 1 },
       { transform: 'translateZ(-420px)', opacity: 0 },
@@ -95,7 +96,7 @@ const TRANSITIONS = {
     ],
   },
   'dive-in': {
-    duration: 850, easing: DIVE, origin: 'center', front: 'old',
+    duration: 540, easing: DIVE, origin: 'center', front: 'old',
     out: [
       { transform: 'translateZ(0)', opacity: 1 },
       { transform: 'translateZ(560px)', opacity: 0 },
@@ -107,7 +108,7 @@ const TRANSITIONS = {
     ],
   },
   'dive-out': {
-    duration: 850, easing: DIVE, origin: 'center', front: 'new',
+    duration: 540, easing: DIVE, origin: 'center', front: 'new',
     out: [
       { transform: 'translateZ(0) rotateX(0deg)', opacity: 1 },
       { transform: 'translateZ(-1100px) rotateX(-8deg)', opacity: 0 },
@@ -119,7 +120,7 @@ const TRANSITIONS = {
     ],
   },
   flip: {
-    duration: 760, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', origin: 'center',
+    duration: 480, easing: 'cubic-bezier(0.45, 0, 0.25, 1)', origin: 'center',
     out: [
       { transform: 'rotateY(0deg)', opacity: 1 },
       { transform: 'rotateY(90deg)', opacity: 1, offset: 0.5 },
@@ -132,7 +133,7 @@ const TRANSITIONS = {
     ],
   },
   fade: {
-    duration: 300, easing: 'ease', origin: 'center',
+    duration: 200, easing: 'ease', origin: 'center',
     out: [{ opacity: 1 }, { opacity: 0 }],
     in: [{ opacity: 0 }, { opacity: 1 }],
   },

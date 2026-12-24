@@ -269,6 +269,34 @@ test('every free game in the catalog opens a game page', () => {
   for (const slug of games) assert.ok(routes.has(slug), `${slug} is in the catalog but js/views/play.js has no game for it`);
 });
 
+test('a game card opens the game itself, not a page about it', async () => {
+  const { TABLE_GAMES } = await import('../js/ui/games.js');
+  const play = read('js/views/play.js');
+  assert.ok(TABLE_GAMES.length > 0);
+  for (const g of TABLE_GAMES) {
+    assert.ok(new RegExp(`^ {2}'?${g.slug}'?: \\{`, 'm').test(play), `${g.slug} needs an entry in js/views/play.js`);
+    assert.ok(g.title && g.summary, `${g.slug} needs a title and a summary`);
+  }
+  assert.ok(read('js/ui/games.js').includes('#/oyna/'), 'cards link to the game');
+});
+
+test('the tab bar of phones leads to pages that exist, and nothing sticky hides behind it', () => {
+  const layout = read('js/ui/layout.js');
+  const main = read('js/main.js');
+  assert.ok(read('index.html').includes('id="site-tabs"'));
+  const tabs = layout.match(/const TABS = \[([\s\S]*?)\n\];/)[1];
+  const paths = [...tabs.matchAll(/'#(\/[^']*)'/g)].map((m) => m[1]);
+  assert.ok(paths.length >= 5, 'five tabs');
+  for (const p of paths) {
+    const name = p.replace(/\//g, '\\/');
+    assert.ok(main.includes(`route(/^${name}$/`) || main.includes(`route(/^${name}\\/?$/`), `${p} has no route in js/main.js`);
+  }
+  const css = read('css/style.css');
+  for (const cls of ['uc-bar-box', 'uc-shelf-bar-box']) {
+    assert.ok(new RegExp(`\\.${cls} \\{[^}]*position: sticky; bottom: calc\\(var\\(--tabs-h\\)`).test(css), `.${cls} must stand above the tab bar`);
+  }
+});
+
 test('migration 005 keeps rooms closed to direct API access and gates every function', () => {
   const sql = read('supabase/migrations/005_game_rooms.sql');
   assert.ok(/revoke all on table public\.game_rooms from anon, authenticated/i.test(sql));
